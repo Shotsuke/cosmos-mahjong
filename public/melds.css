@@ -1,0 +1,46 @@
+/* The same group geometry is used on the felt, in seat details and at settlement. */
+#game-screen .seat-melds {
+  --meld-face: var(--faceW);
+  align-items: flex-end;
+}
+
+#game-screen .seat-melds > div, .result-meld, .expanded-meld {
+  align-items: flex-end;
+}
+
+.expanded-meld { --meld-face: 36px; }
+.expanded-meld > span:first-child { align-self: center; }
+.result-hand { --meld-face: clamp(14px, 5.25cqi, 24px); }
+.score-sheet .result-hand { --meld-face: clamp(12px, 5.25cqi, 24px); }
+
+.meld-side-slot {
+  position: relative;
+  display: block;
+  flex: none;
+  width: calc(var(--meld-face) * 4 / 3);
+  height: var(--meld-face);
+}
+
+.meld-side-slot > .meld-sideways {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.meld-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--meld-tile-gap, 1px);
+}
+
+#game-screen .seat-line:not(.seat-line0):has(.meld-stack) {
+  --line-depth: max(var(--back-height), calc(2 * var(--faceW) + var(--meld-tile-gap)));
+}
+
+:is(.result-meld, .expanded-meld) .tile.back {
+  height: auto;
+  background: #ba8d5b;
+  border: 1px solid #725637;
+  box-shadow: inset 0 0 0 1px #ba8d5b, inset 0 0 0 2px #d7b688;
+}

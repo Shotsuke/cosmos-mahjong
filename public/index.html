@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0c0b1a">
+  <meta name="description" content="与好友一起打宇宙麻将。四人立直牌桌、循环顺子与可复核的随机牌山。">
+  <title>宇宙麻将 · 牌桌大厅</title>
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/screens.css">
+  <link rel="stylesheet" href="/table.css">
+  <link rel="stylesheet" href="/concealed.css">
+  <link rel="stylesheet" href="/motion.css">
+  <link rel="stylesheet" href="/score-panel.css">
+  <link rel="stylesheet" href="/melds.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body data-screen="hall">
+  <div class="sky" aria-hidden="true"></div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#hall" aria-label="宇宙麻将，返回大厅"><span class="brand-icon"></span><span class="brand-words"><strong>宇宙麻将</strong><small>COSMOS MAHJONG</small></span></a>
+      <nav class="nav" aria-label="主导航">
+        <button class="nav-item" aria-label="规则手册" data-cmd="rules"><i data-icon="book"></i><span>规则手册</span></button>
+        <a class="nav-item" aria-label="发牌验证" href="/fairness.html"><i data-icon="shield"></i><span>发牌验证</span></a>
+      </nav>
+      <div class="tools"><button id="sound" class="tool" data-cmd="sound" title="开启音效" aria-label="开启音效"><i data-icon="mute"></i></button><span class="tool-divider"></span><button class="tool" data-cmd="settings" title="牌桌设置" aria-label="牌桌设置"><i data-icon="settings"></i></button></div>
+    </div>
+  </header>
+  <main id="hall-screen" class="shell hall-screen screen" aria-labelledby="hall-title">
+    <div class="hall-heading">
+      <h1 id="hall-title">牌桌大厅</h1>
+      <label class="hall-identity" for="hall-nickname">
+        <span>牌桌昵称</span>
+        <input id="hall-nickname" name="nickname" type="text" maxlength="24" placeholder="输入 ID" autocomplete="nickname" spellcheck="false">
+      </label>
+      <div class="hall-voice segmented" role="group" aria-label="玩家声线">
+        <button type="button" data-voice="original" aria-pressed="true">男声</button>
+        <button type="button" data-voice="female" aria-pressed="false">女声</button>
+      </div>
+    </div>
+    <div id="hall-resume" class="hall-resume" hidden></div>
+    <section class="hall-match" aria-labelledby="hall-room-heading">
+      <header class="hall-match-head">
+        <h2 id="hall-room-heading"><i data-icon="users"></i><span id="hall-room-name">公共房</span><span id="hall-room-code">0001</span></h2>
+        <div id="hall-private-actions" class="hall-room-tools" hidden>
+          <button class="text-btn" type="button" data-cmd="hall-copy"><i data-icon="copy"></i>复制邀请</button>
+          <button class="text-btn" type="button" data-cmd="hall-rules">房间规则</button>
+          <button class="text-btn" type="button" data-cmd="hall-public">返回公共房</button>
+        </div>
+      </header>
+      <table class="hall-queues" aria-label="对局预约">
+        <thead>
+          <tr><th scope="col">场制</th><th scope="col">予約中 : 对局中</th><td></td></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">四人东</th>
+            <td data-count="east">—:—</td>
+            <td><button class="btn primary" type="button" data-cmd="hall-reserve" data-mode="east" aria-pressed="false" disabled>予約</button></td>
+          </tr>
+          <tr>
+            <th scope="row">四人南</th>
+            <td data-count="south">—:—</td>
+            <td><button class="btn primary" type="button" data-cmd="hall-reserve" data-mode="south" aria-pressed="false" disabled>予約</button></td>
+          </tr>
+        </tbody>
+      </table>
+      <p id="hall-queue-message" class="hall-queue-message" role="status" hidden></p>
+    </section>
+    <section class="hall-modes" aria-label="选择对局模式">
+      <div id="hall-switch-actions" class="hall-mode">
+        <h2><i data-icon="key"></i>個室</h2>
+        <div class="hall-actions"><button class="btn subtle" type="button" data-cmd="hall-create" disabled>创建個室</button><button class="btn subtle" type="button" data-cmd="hall-join" disabled>加入個室</button></div>
+      </div>
+      <div class="hall-mode">
+        <h2><i data-icon="table"></i>人机练习</h2>
+        <button class="btn subtle" data-cmd="practice"><i data-icon="play"></i>开始练习</button>
+      </div>
+    </section>
+    <footer class="hall-audio-credits" aria-label="音效来源">
+      <span>牌桌音效与男声　<a href="https://tnosite.com/board-game_casino_mahjong_sound-effects-2/" target="_blank" rel="noopener">T-STUDIO</a></span>
+      <span>女声　<a href="https://booth.pm/ja/items/5063296" target="_blank" rel="noopener" lang="ja">とろちゃん</a></span>
+      <a href="/audio/CREDITS.txt" target="_blank" rel="noopener">音源明细</a>
+    </footer>
+  </main>
+  <main id="lobby-screen" class="shell lobby-screen screen" aria-label="個室候场">
+    <div class="hall-title"><h1>個室</h1><p id="lobby-format"></p></div>
+    <section class="waiting-room">
+      <div class="waiting-head"><div><p>房间码</p><strong id="lobby-code" class="room-code"></strong></div><button data-cmd="copy-room" class="btn subtle"><i data-icon="copy"></i>复制邀请</button></div>
+      <div class="lobby-rule-entry"><div><h2>房间规则</h2><p id="lobby-rule-summary"></p></div>
+        <button class="btn subtle small" id="lobby-rule-button" data-cmd="room-rules"><i data-icon="book"></i><span>查看房规</span></button>
+      </div>
+      <div class="seat-count"><h2>入座席位</h2><span id="lobby-count"></span></div>
+      <div id="lobby-seats" class="lobby-seats"></div>
+      <div class="waiting-actions"><p id="lobby-prompt"></p><div id="lobby-controls"></div></div>
+    </section>
+    <button class="lobby-home text-btn" data-cmd="home">返回大厅</button>
+  </main>
+  <main id="game-screen" class="game-screen screen" aria-label="四人麻将对局">
+    <section class="board-card" aria-label="实战牌桌">
+        <div class="felt-frame">
+          <div class="felt" id="felt">
+            <canvas class="felt-art" id="felt-art" aria-hidden="true"></canvas>
+            <div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>
+            <div class="table-hud" id="hud"></div>
+            <div id="seats"></div><div id="rivers"></div>
+            <div class="indicator" id="indicator" role="group" aria-label="宝牌指示牌"></div>
+            <div class="seat-line seat-line0">
+              <div class="own-rack" id="own-rack"></div>
+              <div class="seat-melds meld0" id="meld0" role="group" aria-label="我的副露"></div>
+            </div>
+            <div class="table-play-area">
+              <span id="decision-clock" class="decision-clock" role="timer" aria-live="off" hidden>
+                <b data-free>8</b> <span>+</span> <b data-reserve>30</b>
+              </span>
+              <div id="action-choices" class="action-choices" role="group" aria-label="本巡可用操作"></div>
+            </div>
+          </div>
+        </div>
+    </section>
+    <div class="game-toolbar">
+      <div class="game-ident"><span class="brand-icon" aria-hidden="true"></span><strong id="game-title">宇宙麻将</strong></div>
+      <div id="hand-controls" class="hand-controls" role="group" aria-label="本局操作开关">
+        <button type="button" data-hand-control="autoDiscard" title="自动打出摸到的牌，未开自动和牌时保留自摸选择" aria-pressed="false">自动摸切</button>
+        <button type="button" data-hand-control="autoSort" title="关闭后可拖动手牌调整顺序" aria-pressed="true">自动理牌</button>
+        <button type="button" data-hand-control="autoWin" title="自动自摸或荣和" aria-pressed="false">自动和牌</button>
+        <button type="button" data-hand-control="noCalls" title="跳过吃、碰和明杠，暗杠与荣和仍可选择" aria-pressed="false">不吃碰杠</button>
+      </div>
+      <button data-cmd="game-menu" class="tool game-menu-toggle" title="对局菜单" aria-label="对局菜单"><i data-icon="settings"></i></button>
+    </div>
+  </main>
+  <dialog id="modal" aria-labelledby="modal-title"><div class="modal-top"><h2 id="modal-title"></h2><button class="tool" data-cmd="close" aria-label="关闭"><i data-icon="x"></i></button></div><div id="modal-body"></div></dialog>
+  <div id="toasts" role="status" aria-live="polite"></div>
+</body>
+</html>

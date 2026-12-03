@@ -1,0 +1,153 @@
+.table-motion-layer {
+  --call-offset: clamp(19.8px, min(2.34cqw, 4.32cqh), 30.6px);
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.motion-call {
+  position: absolute;
+  z-index: 1;
+  color: #fff0c5;
+  font-family: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+  font-size: clamp(20px, min(4.7cqw, 5.8cqh), 52px);
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-shadow: 0 1px 1px #142321, 0 2px 4px #071e1d, 0 0 9px #072a29;
+  animation: table-declaration var(--call-duration, 560ms) ease-out both;
+}
+
+.motion-call[data-call="ron"], .motion-call[data-call="tsumo"] {
+  color: #ffda84;
+}
+
+.motion-call[data-rel="0"] {
+  bottom: var(--above-rack);
+  left: calc(var(--side-reserve) + 6cqw);
+}
+
+.motion-call[data-rel="2"] {
+  top: var(--side-reserve);
+  right: calc(var(--side-reserve) + 6cqw);
+}
+
+.motion-call[data-rel="1"] {
+  right: var(--side-reserve);
+  top: calc(var(--centre-y) + var(--wind-size) / 2 + var(--clearance) + var(--call-offset));
+}
+
+.motion-call[data-rel="3"] {
+  left: var(--side-reserve);
+  bottom: calc(100% - var(--centre-y) + var(--wind-size) / 2 + var(--clearance) + var(--call-offset));
+}
+
+@media (min-aspect-ratio: 7/4) and (max-height: 490px) {
+  .motion-call[data-rel="0"] {
+    bottom: calc(var(--above-rack) + var(--call-offset));
+  }
+  .motion-call[data-rel="3"] {
+    top: var(--centre-y);
+    bottom: auto;
+  }
+}
+
+@keyframes table-declaration {
+  0% { opacity: 0; transform: translateY(3px) scale(.94); }
+  18%, 85% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+
+.motion-piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  transform-origin: center;
+  will-change: transform;
+  pointer-events: none;
+}
+
+#game-screen .motion-piece > .motion-face,
+#game-screen .motion-piece > .motion-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 9%;
+  box-sizing: border-box;
+}
+
+.motion-back {
+  background: #ba8d5b;
+  border: 1px solid #725637;
+}
+
+.motion-back::after {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border-radius: inherit;
+  border: 1px solid #d7b688;
+}
+
+#game-screen .river-tile.motion-unclaimed {
+  opacity: 1;
+}
+
+#game-screen .motion-arriving,
+#game-screen .river-tile.motion-arriving,
+#game-screen .motion-hand-gap {
+  opacity: 0;
+}
+
+#game-screen .motion-deferred-draw,
+#game-screen .motion-playing #action-choices {
+  visibility: hidden;
+}
+
+#game-screen .motion-playing .hd-active {
+  color: #c9c6a8;
+  text-shadow: none;
+}
+
+#game-screen .motion-playing .motion-turn {
+  color: #f3cb84;
+  text-shadow: 0 0 7px #faaa5c94;
+}
+
+/* Each participant's whole rack is already rotated into their seat's frame. */
+.win-flipping {
+  position: relative;
+  display: block;
+  flex: none;
+  transform-style: preserve-3d;
+  animation: turn-winning-tile var(--flip-duration) ease-in-out var(--flip-delay) both;
+}
+
+#game-screen .win-slot > .win-front,
+#game-screen .win-slot > .win-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  backface-visibility: hidden;
+}
+
+.win-slot > .win-back {
+  transform: rotateX(180deg);
+}
+
+@keyframes turn-winning-tile {
+  from { transform: perspective(240px) rotateX(180deg); }
+  to   { transform: perspective(240px) rotateX(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-call { animation: none; }
+  .win-flipping { animation: none; }
+  .win-slot > .win-back { display: none; }
+}

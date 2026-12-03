@@ -1,0 +1,40 @@
+/* The side rows follow their seats around the table in the same plane as the rivers. */
+#game-screen .opponent-hand {
+  --draw-width: var(--back-width);
+  --draw-separation: min(.75cqw, 1.1cqh, 10px);
+  width: max-content;
+  gap: clamp(.5px, .07cqw, 1px);
+  pointer-events: none;
+}
+
+#game-screen .opponent-hand > :is(.back, .win-slot) {
+  width: var(--back-width);
+  height: auto;
+  aspect-ratio: 3 / 4;
+  border-radius: clamp(1px, .18cqw, 3px);
+}
+
+#game-screen .opponent-hand > .back,
+#game-screen .seat-melds .back,
+#game-screen .indicator-back {
+  display: inline-block;
+  position: relative;
+  background: #ba8d5b;
+  border: 1px solid #725637;
+  box-shadow: none;
+}
+
+#game-screen .opponent-hand > .back::after,
+#game-screen .seat-melds .back::after,
+#game-screen .indicator-back::after {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border-radius: inherit;
+  border: 1px solid #d7b688;
+}
+
+#game-screen .seat-melds .back {
+  height: auto;
+  aspect-ratio: 3 / 4;
+}

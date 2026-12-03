@@ -1,0 +1,17 @@
+{
+  "name": "cosmos-mahjong",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "可自行架设的四人宇宙麻将网页游戏",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node server/local.mjs",
+    "dev": "node --watch server/local.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:multiplayer": "node --test test/integration/*.test.mjs"
+  }
+}

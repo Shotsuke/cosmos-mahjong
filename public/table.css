@@ -1,0 +1,711 @@
+/* All table measurements resolve against the playing surface, including in landscape. */
+
+#game-screen {
+  min-height: 0;
+  width: 100%;
+}
+
+.decision-clock {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  align-items: baseline;
+  gap: .28em;
+  padding: .45em .6em;
+  border-radius: 5px;
+  background: #183536ee;
+  color: #dce6dc;
+  white-space: nowrap;
+  font-size: clamp(10px, 1.15cqw, 14px);
+}
+.decision-clock b {
+  color: #f4ead1;
+  font: 650 clamp(14px, 1.7cqw, 21px)/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.decision-clock [data-reserve] { min-width: 2ch; text-align: right; }
+.decision-clock[data-phase="reserve"] [data-reserve] { color: #ebc17a; }
+.decision-clock[data-urgent] b { color: #ffada2; }
+
+#game-screen .felt {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: auto;
+  container-type: size;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(ellipse at 48% 40%, #276b62 0%, #1d5855 43%, #123d3e 82%, #0d3033 100%);
+  box-shadow: inset 0 1px #9fae8f40, inset 0 -18px 40px -20px #061a1b;
+  --handW: min(6.1cqw, 10.3cqh, 160px);
+  --back-width: clamp(9px, min(3cqw, 3.25cqh), 56px);
+  --rack-edge: clamp(3px, .85cqmin, 9px);
+  --hand-gap: clamp(1px, .11cqw, 2px);
+  --meld-gap: clamp(2px, .35cqw, 5px);
+  --meld-tile-gap: min(1px, .15cqh);
+  --back-height: calc(var(--back-width) * 4 / 3);
+  --indicator-width: clamp(13px, min(3.55cqw, 4.4cqh), 33px);
+  --indicator-padding: clamp(3px, .6cqh, 7px);
+  --indicator-strip: calc(var(--indicator-width) * 4 / 3
+    + 2 * var(--indicator-padding) + 2px + var(--clearance));
+  --river-gap: clamp(.5px, .075cqw, 1.3px);
+  --clearance: clamp(4px, .45cqw, 8px);
+  --action-height: clamp(36px, 6cqh, 48px);
+  --rack-margin: calc(var(--rack-edge) + var(--clearance));
+  --above-rack: calc(var(--rack-margin) + var(--handW) * 4 / 3);
+  /* Size the cross and the four-kan racks once per viewport. Its cross
+     section is six widths and six heights, or fourteen tile widths. */
+  --header-band: clamp(46px, 8.5cqh, 70px);
+  --footer-band: calc(var(--action-height) + var(--clearance));
+  --river-space-x: calc(100cqw - 2 * var(--rack-margin) - 11 * var(--river-gap));
+  --river-space-y: calc(100cqh - var(--above-rack) - var(--rack-margin) -
+    var(--header-band) - var(--footer-band) - 11 * var(--river-gap));
+  --own-set-space: calc(100cqw - 2 * var(--rack-edge) - 2 * var(--handW) - var(--hand-gap) -
+    min(1.8cqw, 20px) - var(--clearance) - 3 * var(--meld-gap) - 12 * var(--meld-tile-gap));
+  --side-rack-space: calc(100cqh - var(--above-rack) -
+    2 * var(--back-width) - min(.75cqw, 1.1cqh, 10px) - 1px - var(--clearance) -
+    3 * var(--meld-gap) - 12 * var(--meld-tile-gap));
+  --side-set-space: calc(var(--side-rack-space) - var(--rack-margin));
+  /* Reserve up to four open kans at (3 + 4/3) widths per group. A stacked
+     kan can be two tiles deep. Keep both bounds independent of actual calls. */
+  --faceW: min(108px,
+    calc((var(--river-space-x) - 2 * var(--back-height)) / 14), calc((var(--river-space-x) - 2 * var(--meld-tile-gap)) / 18),
+    calc((var(--river-space-y) - var(--back-height)) / 14), calc((var(--river-space-y) - var(--meld-tile-gap)) / 16),
+    calc(var(--own-set-space) * 3 / 52),
+    calc((var(--side-set-space) - var(--back-height)) * 3 / 52), calc((var(--side-set-space) - var(--meld-tile-gap)) * 3 / 58),
+    calc((var(--side-rack-space) - var(--rack-edge) - var(--indicator-strip)) * 3 / 52));
+  --faceH: calc(var(--faceW) * 4 / 3);
+  --stack-depth: calc(2 * var(--faceW) + var(--meld-tile-gap));
+  --side-reserve: calc(var(--rack-margin) + max(var(--back-height), var(--stack-depth)));
+  --top-reserve: calc(var(--side-reserve) + var(--header-band));
+  --side-span: calc(100cqh - var(--top-reserve) - var(--above-rack));
+  --wind-size: calc(6 * var(--faceW) + 5 * var(--river-gap));
+  --centre-y: calc(var(--top-reserve) + (var(--side-span) - var(--footer-band)) / 2);
+  --row-limit-x: calc((100cqw + var(--wind-size)) / 2 - var(--side-reserve));
+  --row-limit-y: calc((var(--side-span) - var(--footer-band) + var(--wind-size)) / 2);
+}
+
+#game-screen .felt-art {
+  opacity: .73;
+}
+
+#game-screen .corner {
+  opacity: .36;
+}
+
+#game-screen .table-hud {
+  width: var(--wind-size);
+  height: var(--wind-size);
+  container: wind / inline-size;
+  pointer-events: auto;
+  aspect-ratio: 1;
+  top: var(--centre-y);
+  border: 1px solid #9a916f;
+  border-radius: 7%;
+  background: radial-gradient(ellipse at 40% 24%, #26393b, #132329 74%);
+  box-shadow: none;
+}
+
+.hud-centre {
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: min(1.1cqi, 3px);
+}
+
+#game-screen .hud-round {
+  font-size: min(12.8cqi, 36px);
+  line-height: 1.12;
+  letter-spacing: .04em;
+  padding: 0;
+}
+
+#game-screen .hud-wall {
+  font-size: min(7.5cqi, 19px);
+}
+
+#game-screen .hud-sticks {
+  width: auto;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  gap: .65em;
+  white-space: nowrap;
+  font-size: min(6.8cqi, 16px);
+}
+
+/* Names face the outer rim. Scores sit on the inner line of each strip. */
+#game-screen .hud-direction {
+  position: absolute;
+  width: 69%;
+  height: 21%;
+  display: grid;
+  grid-template-areas: "wind score" "wind name";
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  gap: min(1cqi, 3px) min(2cqi, 6px);
+  padding: 0;
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+  color: #c7d2c5;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) rotate(var(--seat-angle, 0deg));
+}
+
+#game-screen .hd0 { left: 59%; top: 87%; }
+#game-screen .hd1 { left: 87%; top: 41%; --seat-angle: -90deg; }
+#game-screen .hd2 { left: 41%; top: 13%; grid-template-areas: "wind name" "wind score"; }
+#game-screen .hd3 { left: 13%; top: 59%; --seat-angle: 90deg; }
+
+.hud-wind {
+  grid-area: wind;
+  font-size: min(10cqi, 27px);
+  font-weight: 650;
+}
+
+.hud-wind.east { color: #e9c586; }
+.hud-name {
+  grid-area: name;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #b7c4bd;
+  font-size: clamp(7px, 6.2cqi, 17px);
+  font-weight: 450;
+  line-height: 1.12;
+  text-shadow: none;
+}
+
+.hud-points, .hud-gap {
+  grid-area: score;
+  font: 600 min(9.3cqi, 27px)/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: #f2e6c6;
+  text-shadow: none;
+}
+
+.hud-gap { display: none; }
+.table-hud[data-show-gaps] .hud-direction:has(.hud-gap) :is(.hud-name, .hud-points) { visibility: hidden; }
+.table-hud[data-show-gaps] .hud-gap {
+  display: block;
+  grid-area: 1 / 2 / -1 / 3;
+}
+
+#game-screen .hud-direction:focus-visible {
+  outline-offset: 0;
+}
+
+/* In short landscape the wind can share the name line, leaving the
+   entire second line for a six-digit balance or negative score. */
+@container wind (max-width: 84px) {
+  #game-screen .hud-direction { width: 66%; height: 25%; grid-template-areas: "score score" "wind name"; gap: 1px 2px; }
+  #game-screen .hd0 { left: 63%; top: 85.5%; }
+  #game-screen .hd1 { left: 85.5%; top: 37%; }
+  #game-screen .hd2 { left: 37%; top: 14.5%; grid-template-areas: "wind name" "score score"; }
+  #game-screen .hd3 { left: 14.5%; top: 63%; }
+  .hud-wind {
+    font-size: max(7px, 10cqi);
+  }
+  .hud-name { font-size: 7px; }
+  .hud-points, .hud-gap {
+    font-size: max(7.5px, 10.7cqi);
+    letter-spacing: -.035em;
+  }
+  .table-hud[data-show-gaps] .hud-gap { grid-area: score; }
+  .hud-centre { gap: 0; }
+  #game-screen .hud-round { font-size: 12cqi; line-height: 1; letter-spacing: 0; }
+  #game-screen .hud-wall { font-size: max(6.5px, 7.5cqi); gap: .15em; line-height: 1; }
+  #game-screen .hud-wall b { line-height: 1; }
+  #game-screen .hud-sticks {
+    font-size: max(6px, 6.8cqi);
+    gap: .35em;
+    line-height: 1;
+  }
+}
+
+@container wind (max-width: 62px) {
+  #game-screen .hud-wall { font-size: 6px; gap: 0; }
+  #game-screen .hud-wall b { font-size: 1.08em; }
+  #game-screen .hud-sticks { gap: .25em; }
+  .hud-sticks :is(.point-stick, .honba-stick) { width: .8em; margin-right: .1em; }
+}
+
+#game-screen .hd-active {
+  color: #f3cb84;
+  text-shadow: 0 0 7px #faaa5c94;
+}
+
+.hud-turn-light {
+  --thickness: clamp(2px, 1.7cqi, 5px);
+  position: absolute;
+  width: 70%;
+  height: var(--thickness);
+  left: 15%;
+  border-radius: 999px;
+  background: linear-gradient(var(--light-angle, 90deg), #eda449, #fff4af 45% 55%, #eda449);
+  box-shadow: 0 0 3px #ffb947;
+  pointer-events: none;
+  opacity: 0;
+}
+.hd0 + .hud-turn-light { bottom: -1px; }
+.hd2 + .hud-turn-light { top: -1px; }
+:is(.hd1, .hd3) + .hud-turn-light {
+  --light-angle: 180deg;
+  left: auto;
+  top: 15%;
+  width: var(--thickness);
+  height: 70%;
+}
+.hd1 + .hud-turn-light { right: -1px; }
+.hd3 + .hud-turn-light { left: -1px; }
+.felt:not(.motion-playing) .hd-active + .hud-turn-light,
+.motion-playing .motion-turn + .hud-turn-light { opacity: 1; }
+
+/* The first two rows contain six discards. The third continues toward the player's right. */
+
+#game-screen .discard-river {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--river-gap);
+  transform-origin: 0 0;
+  margin: 0;
+  bottom: auto;
+  right: auto;
+}
+
+#game-screen .river-row {
+  display: flex;
+  align-items: center;
+  gap: var(--river-gap);
+  height: var(--faceH);
+  width: max-content;
+}
+
+#game-screen .river-row:nth-child(3) {
+  max-width: var(--row-limit-x);
+}
+
+#game-screen :is(.river1, .river3) .river-row:nth-child(3) {
+  max-width: var(--row-limit-y);
+}
+
+/* The regular 6×3 grid stays anchored. Only the extra tiles beyond 18
+   can scroll if a very long third row runs out of room at the rack. */
+.river-extension {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+  padding-inline-end: 1px;
+  gap: var(--river-gap);
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.river-extension::-webkit-scrollbar { display: none; }
+
+#game-screen .river0 {
+  left: calc(50% - var(--wind-size) / 2);
+  top: calc(var(--centre-y) + var(--wind-size) / 2 + var(--river-gap));
+  transform: none;
+}
+
+#game-screen .river2 {
+  left: calc(50% + var(--wind-size) / 2);
+  top: calc(var(--centre-y) - var(--wind-size) / 2 - var(--river-gap));
+  transform: rotate(180deg);
+}
+
+#game-screen .river3 {
+  left: calc(50% - var(--wind-size) / 2 - var(--river-gap));
+  top: calc(var(--centre-y) - var(--wind-size) / 2);
+  transform: rotate(90deg);
+}
+
+#game-screen .river1 {
+  left: calc(50% + var(--wind-size) / 2 + var(--river-gap));
+  top: calc(var(--centre-y) + var(--wind-size) / 2);
+  transform: rotate(-90deg);
+}
+
+/* One face per tile. Seat orientation and selection use only in-plane transforms. */
+#game-screen .tile,
+body[data-screen="game"] #modal .tile {
+  background: #f7f3e9;
+  border: 0;
+  aspect-ratio: 3 / 4;
+  box-shadow: inset 0 0 0 1px #c8bea8;
+}
+
+#game-screen .river-tile {
+  width: var(--faceW);
+  height: var(--faceH);
+  border-radius: 9%;
+}
+
+#game-screen .river-tile.riichi {
+  /* Rotation preserves the painted face; margins reserve its full sideways width. */
+  transform: rotate(90deg);
+  margin-inline: calc((var(--faceH) - var(--faceW)) / 2);
+}
+
+#game-screen .river-tile.last {
+  outline: 2px solid #edc074;
+  outline-offset: -1px;
+}
+
+/* Each row is laid out from its player's left to right before being rotated.
+   The exposed groups stay at the right end as the concealed hand gets shorter. */
+.seat-line {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--clearance);
+  pointer-events: none;
+}
+
+.seat-line0 {
+  left: var(--rack-edge);
+  bottom: var(--rack-edge);
+  right: var(--rack-edge);
+  z-index: 3;
+}
+
+.seat-line2 {
+  left: 50%;
+  top: var(--rack-edge);
+  width: min(58cqw, 82cqh);
+  transform: translateX(-50%) rotate(180deg);
+}
+
+.seat-line1, .seat-line3 {
+  top: calc((100cqh + max(var(--side-reserve), var(--rack-edge) + var(--indicator-strip)) - var(--above-rack)) / 2);
+  width: min(60cqh, 76cqw);
+  --line-depth: var(--back-height);
+}
+
+.seat-line:not(.seat-line0):has(.seat-melds > div) {
+  min-width: max-content;
+  --line-depth: max(var(--back-height), var(--faceH));
+}
+
+.seat-line1 {
+  left: calc(100% - var(--rack-edge) - var(--line-depth) / 2);
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+.seat-line3 {
+  left: calc(var(--rack-edge) + var(--line-depth) / 2);
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+#game-screen .seat-line .opponent-hand,
+#game-screen .own-rack {
+  position: static;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+  justify-content: center;
+  transform: none;
+}
+
+#game-screen .own-rack {
+  --draw-width: var(--handW);
+  --draw-separation: min(1.8cqw, 20px);
+  gap: var(--hand-gap);
+}
+
+#game-screen .hand-tile {
+  --raise: 0px;
+  pointer-events: auto;
+  width: var(--handW);
+  height: auto;
+  aspect-ratio: 3 / 4;
+  border-radius: clamp(2px, .32cqw, 5px);
+  appearance: none;
+  transform: translateY(var(--raise));
+  transition: transform 110ms ease-out;
+}
+
+#game-screen .rack-draw-slot {
+  flex: none;
+  width: var(--draw-width);
+  aspect-ratio: 3 / 4;
+  pointer-events: none;
+}
+
+#game-screen :is(.own-rack, .opponent-hand) > :is(.drawn, .rack-draw-slot) {
+  margin-inline-start: var(--draw-separation);
+}
+
+/* A call gives the player one extra standing tile to discard. Keep the same
+   left edge as the next turn, with all real tiles adjacent until the discard. */
+#game-screen :is(.own-rack, .opponent-hand) > :last-child:not(.drawn, .rack-draw-slot) {
+  margin-inline-end: var(--draw-separation);
+}
+
+/* In manual order the actual draw may have been placed inside the rack. The
+   last tile then reserves the usual gap at the end instead of moving the row. */
+#game-screen #own-rack > .drawn:not(:last-child) { margin-inline-start: 0; }
+#game-screen .rack-sortable .hand-tile {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+#game-screen .own-rack .hand-tile.rack-dragging {
+  position: relative;
+  z-index: 2;
+  --raise: calc(var(--handW) * -.15);
+  cursor: grabbing;
+}
+
+#game-screen .choosing-riichi .hand-tile:disabled:not(.riichi-candidate) {
+  filter: brightness(.6) saturate(.6);
+}
+
+#game-screen .choosing-riichi .riichi-candidate {
+  outline: 2px solid #f1c674;
+  outline-offset: -2px;
+}
+
+.table-play-area {
+  --action-inset: var(--side-reserve);
+  position: absolute;
+  right: var(--action-inset);
+  bottom: max(var(--above-rack), var(--rack-margin) + var(--stack-depth));
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(4px, .65cqw, 10px);
+  max-width: calc(50% - var(--action-inset) - var(--wind-size) / 2 - var(--clearance));
+  pointer-events: none;
+  z-index: 4;
+}
+
+#action-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: clamp(4px, .65cqw, 10px);
+  min-width: 0;
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+#action-choices:empty {
+  display: none;
+}
+
+#action-choices .btn {
+  min-height: var(--action-height);
+  min-width: 3.3em;
+  padding: .35em .75em;
+  border: 1px solid #92aca0;
+  border-radius: 6px;
+  background: #1b3739;
+  color: #f4f1e4;
+  font-size: clamp(13px, 1.48cqw, 20px);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+#action-choices .btn.primary {
+  border-color: #f7d696;
+  background: #e7c383;
+  color: #342b19;
+}
+
+#action-choices.choosing-meld {
+  width: max-content;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.meld-options {
+  display: flex;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  padding: 2px;
+}
+
+.meld-option {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  gap: 1px;
+  padding: 3px 5px;
+  background: #1b3739;
+  border: 1px solid #92aca0;
+  border-radius: 5px;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+
+.meld-option:hover,
+.meld-option:focus-visible {
+  background: #70572e;
+  border-color: #f3cf89;
+}
+
+#game-screen .choice-tile {
+  width: clamp(17px, min(2cqw, 4cqh), 26px);
+}
+
+.meld-navigation {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+#action-choices .meld-navigation .btn {
+  min-height: 32px;
+}
+
+#game-screen .hand-tile.selected,
+#game-screen .hand-tile:focus-visible {
+  --raise: calc(var(--handW) * -.18);
+}
+
+#game-screen .hand-tile.selected,
+#game-screen .hand-tile:focus-visible {
+  outline: 2px solid #efc77d;
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  #game-screen .hand-tile:hover:not(:disabled) {
+    --raise: calc(var(--handW) * -.12);
+  }
+  #game-screen .hand-tile.selected:hover {
+    --raise: calc(var(--handW) * -.18);
+  }
+}
+
+/* The tray and the left rack have separate space even after four kans. */
+
+#game-screen .indicator {
+  position: absolute;
+  top: var(--rack-edge);
+  left: var(--rack-edge);
+  right: auto;
+  bottom: auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, .6cqw, 8px);
+  width: max-content;
+  padding: var(--indicator-padding) clamp(4px, .65cqw, 10px);
+  border: 1px solid #bba4767a;
+  border-radius: 5px;
+  color: #f6e7bd;
+  background: linear-gradient(133deg, #24383bfa, #13272bfa 85%);
+  box-shadow: none;
+}
+
+#game-screen .indicator:empty {
+  display: none;
+}
+
+#game-screen .indicator-tiles {
+  display: flex;
+  gap: 2px;
+}
+
+#game-screen .indicator-face, #game-screen .indicator-back {
+  width: var(--indicator-width);
+  aspect-ratio: 3/4;
+  border-radius: 10%;
+  box-shadow: none;
+}
+
+#game-screen .indicator-face.turning {
+  animation: reveal-indicator 200ms ease-out;
+}
+
+@keyframes reveal-indicator {
+  from { opacity: .35; }
+  to { opacity: 1; }
+}
+
+#game-screen .seat-melds {
+  position: static;
+  /* The first call stays on this player's right as later groups are added. */
+  flex-direction: row-reverse;
+  flex: none;
+  gap: var(--meld-gap);
+  transform: none;
+}
+
+#game-screen .seat-melds:empty {
+  display: none;
+}
+
+#game-screen .seat-melds > div {
+  display: flex;
+  align-items: center;
+  gap: var(--meld-tile-gap);
+}
+
+#game-screen .seat-melds .tile {
+  width: var(--faceW);
+  height: var(--faceH);
+  border-radius: 9%;
+}
+
+/* Short landscape tables can use the full width for action buttons. */
+@media (min-aspect-ratio: 7/4) and (max-height: 490px) {
+  #game-screen .felt {
+    --header-band: 0px;
+  }
+  .table-play-area {
+    max-width: calc(100% - 2 * var(--action-inset));
+  }
+}
+
+@container (max-width: 620px) {
+  .table-play-area {
+    max-width: calc(100% - 2 * var(--action-inset));
+  }
+  #action-choices:not(.choosing-meld) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: safe flex-end;
+  }
+  #action-choices:not(.choosing-meld) .btn { flex: none; min-width: 2.8em; }
+}
+
+@container (max-aspect-ratio: 4/5) {
+  .seat-line2 {
+    width: min(80cqw, 70cqh);
+  }
+}
+
+/* On narrower tables the far rack may span almost the entire width after four
+   calls. Give it a fixed row below the indicators even on the first draw. */
+@container (max-aspect-ratio: 7/4) {
+  .seat-line2 { top: calc(var(--rack-edge) + var(--indicator-strip)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #game-screen .indicator-face.turning {
+    animation: none;
+  }
+  #game-screen .hand-tile {
+    transition: none;
+  }
+}

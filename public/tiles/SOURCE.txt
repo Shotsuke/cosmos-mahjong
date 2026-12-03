@@ -1,0 +1,3 @@
+Regular riichi mahjong tile artwork by FluffyStuff, dedicated to the public domain (CC0 1.0).
+Source: https://github.com/FluffyStuff/riichi-mahjong-tiles/tree/26e127ba2117f45cdce5ea0225748cc0cfad3169
+The Regular Front and 37 faces were composited, resized and arranged into the WebP atlas riichi-regular.webp for Cosmos Mahjong.

@@ -1,0 +1,14 @@
+/data/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log
+node_modules/
+/coverage/
+.DS_Store
+.env*
+/.ssh/
+*.pem
+*.key
+/audio-sources/
