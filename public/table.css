@@ -148,12 +148,7 @@
 
 #game-screen .hd0 { left: 59%; top: 88%; }
 #game-screen .hd1 { left: 88%; top: 41%; --seat-angle: -90deg; }
-#game-screen .hd2 {
-  left: 41%; top: 12%;
-  grid-template-areas: "wind name" "wind score";
-  align-content: start;
-  padding: min(1.2cqi, 3px) 0 0;
-}
+#game-screen .hd2 { left: 41%; top: 12%; --seat-angle: 180deg; }
 #game-screen .hd3 { left: 12%; top: 59%; --seat-angle: 90deg; }
 
 .hud-wind {
@@ -164,7 +159,6 @@
   text-shadow: none;
 }
 
-.hd2 .hud-wind { transform: rotate(180deg); }
 .hud-name {
   grid-area: name;
   min-width: 0;
@@ -200,10 +194,10 @@
 /* In short landscape the wind can share the name line, leaving the
    entire second line for a six-digit balance or negative score. */
 @container wind (max-width: 84px) {
-  #game-screen .hud-direction { width: 66%; height: 25%; grid-template-areas: "score score" "wind name"; gap: 1px 2px; }
+  #game-screen .hud-direction { width: 66%; height: 25%; grid-template-areas: "score score" "wind name"; gap: 2px; }
   #game-screen .hd0 { left: 63%; top: 85.5%; }
   #game-screen .hd1 { left: 85.5%; top: 37%; }
-  #game-screen .hd2 { left: 37%; top: 14.5%; grid-template-areas: "wind name" "score score"; }
+  #game-screen .hd2 { left: 37%; top: 14.5%; }
   #game-screen .hd3 { left: 14.5%; top: 63%; }
   .hud-wind {
     font-size: max(7px, 10cqi);
@@ -212,6 +206,7 @@
   .hud-points, .hud-gap {
     font-size: max(8px, 12cqi);
     letter-spacing: -.02em;
+    text-align: right;
   }
   .table-hud[data-show-gaps] .hud-gap { grid-area: score; }
   .hud-centre { gap: 0; }
