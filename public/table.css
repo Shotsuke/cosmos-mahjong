@@ -221,6 +221,7 @@
 }
 
 @container wind (max-width: 62px) {
+  #game-screen .hud-round { font-size: 11cqi; }
   #game-screen .hud-wall { font-size: 6px; gap: 0; }
   #game-screen .hud-wall b { font-size: 1.08em; }
   #game-screen .hud-sticks { gap: .25em; }
