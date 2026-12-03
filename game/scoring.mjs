@@ -319,7 +319,7 @@ function winningPlacement(group, winningKind) {
 }
 
 function scoreShape(sets, pair, winningIndex, placement, ordinary, state, ctx, common, bonus) {
-  const waitFu = ['tanki','kanchan','penchan'].includes(placement.wait) ? 2 : 0;
+  const waitFu = placement.wait === 'tanki' || placement.wait === 'kanchan' ? 2 : 0;
   const sequences = sets.filter(g => g.type === 'chi');
   const pairFu = (pair >= 31 ? 2 : 0) + (pair === 27 + ctx.seatWind ? 2 : 0) + (pair === 27 + ctx.roundWind ? 2 : 0);
   const pinfu = state.closed && sequences.length === 4 && !pairFu && !waitFu;
@@ -385,17 +385,9 @@ function scoreComplete(state, ctx) {
     const ordinary = sets.every(g => g.ordinary);
     const k = kindOf(ctx.winTile);
     function considerPlacement(i) {
-      const group = sets[i];
-      const placement = winningPlacement(group, k);
-      const ordinaryEdge = ordinary && group?.type === 'chi' &&
-        ((group.start === 0 && k === group.kinds[2]) || (group.start === 6 && k === group.kinds[0]));
-      // 12 winning on 3 (or 89 on 7) is an edge wait under ordinary rules.
-      // Its two-sided interpretation relies on the circle and cannot earn ordinary.
-      if (ordinaryEdge) {
-        const edge = {...placement, wait:'penchan'};
-        consider(scoreShape(sets, pair, i, edge, true, state, ctx, common, bonus));
-      }
-      consider(scoreShape(sets, pair, i, placement, ordinary && !ordinaryEdge, state, ctx, common, bonus));
+      // Ordinary depends on the completed groups; all waits use the circular tile order.
+      const placement = winningPlacement(sets[i], k);
+      consider(scoreShape(sets, pair, i, placement, ordinary, state, ctx, common, bonus));
     }
     if (pair === k) considerPlacement(-1);
     for (let i = state.sets.length; i < sets.length; i++) {

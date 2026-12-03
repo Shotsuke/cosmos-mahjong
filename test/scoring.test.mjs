@@ -50,16 +50,19 @@ test('tile calls close the 9–1, four-wind, and three-dragon rings; include bot
   assert.deepEqual(sequenceOptions(tiles('47z'), tiles('1z')[0]), []);
 });
 
-test('12 and 89 win as ordinary edge waits or as wraparound pinfu, depending on the tile', () => {
+test('12 and 89 give pinfu at either end and ordinary when the winning run is 123 or 789', () => {
   for (const [hand, kinds, edge, wrap] of [
     ['12456p12345677s', [11,17], '3p', '9p'],
     ['45689p12345677s', [9,15], '7p', '1p']
   ]) {
     assert.deepEqual(waits(tiles(hand)), kinds);
     const ordinary = score(hand + edge);
-    assert.deepEqual(names(ordinary), ['普通型']);
-    assert.equal(ordinary.winningGroup.wait, 'penchan');
-    assert.deepEqual([ordinary.han, ordinary.fu, ordinary.ron], [1,40,1300]);
+    assert.deepEqual(names(ordinary), ['平和','普通型']);
+    assert.equal(ordinary.winningGroup.wait, 'ryanmen');
+    assert.deepEqual([ordinary.han, ordinary.fu, ordinary.ron], [2,30,2000]);
+    const tsumo = score(hand + edge, {tsumo:true});
+    assert.deepEqual(names(tsumo), ['门前清自摸和','平和','普通型']);
+    assert.deepEqual([tsumo.han,tsumo.fu,tsumo.tsumoDealer,tsumo.tsumoOther], [3,20,1300,700]);
     const cosmic = score(hand + wrap);
     assert.deepEqual(names(cosmic), ['平和']);
     assert.equal(cosmic.winningGroup.wait, 'ryanmen');
@@ -67,14 +70,15 @@ test('12 and 89 win as ordinary edge waits or as wraparound pinfu, depending on 
   }
 });
 
-test('pinfu and ordinary combine when the winning tile completes a standard two-sided wait', () => {
-  for (const [hand, win, kinds] of [
-    ['23456p12345677s', '1p', [9,10,11]],     // 23p waits for 1p or 4p.
-    ['45678p12345677s', '9p', [15,16,17]],    // 78p waits for 6p or 9p.
-    ['12345p12345677s', '3p', [11,12,13]]     // Complete 45p rather than 12p.
+test('pinfu and ordinary combine when the winning tile completes a standard run at either end', () => {
+  for (const [hand, win, groupStarts] of [
+    ['23456p12345677s', '1p', [9]],        // 23p completes 123p.
+    ['45678p12345677s', '9p', [15]],       // 78p completes 789p.
+    ['12345p12345677s', '3p', [9,11]]      // 12p and 45p give equally scoring placements.
   ]) {
     const result = score(hand + win);
-    assert.deepEqual(result.winningGroup, {type:'chi', kinds, wait:'ryanmen'});
+    assert.equal(result.winningGroup.wait, 'ryanmen');
+    assert.ok(groupStarts.includes(result.winningGroup.kinds[0]));
     assert.deepEqual(names(result), ['平和','普通型']);
     assert.deepEqual([result.han, result.fu, result.ron], [2,30,2000]);
   }
@@ -138,13 +142,13 @@ test('open ordinary and dora alone cannot win; a separate yaku unlocks both', ()
   assert.equal(result.fu, 30);
 });
 
-test('an open hand with a separate yaku receives ordinary edge-wait fu', () => {
+test('an open 12p wait earns ordinary on 3p without extra wait fu', () => {
   const full = tiles('555z222m456s77z12p3p');
   const melds = [{type:'pon', tiles:full.slice(0,3), open:true}];
   const result = scoreHand({hand:full.slice(3), melds, winTile:full.at(-1), seatWind:1});
   assert.deepEqual(names(result), ['役牌·白','普通型']);
-  // 20 base + 4 white pon + 4 concealed 2m triplet + 2 dragon pair + 2 edge wait.
-  assert.deepEqual([result.winningGroup.wait, result.han, result.fu, result.ron], ['penchan',2,40,2600]);
+  // 20 base + 4 white pon + 4 concealed 2m triplet + 2 dragon pair.
+  assert.deepEqual([result.winningGroup.wait, result.han, result.fu, result.ron], ['ryanmen',2,30,2000]);
 });
 
 test('an open cosmic hand can win with just one last-tile or kan yaku', () => {
@@ -270,9 +274,8 @@ test('the same 14 tiles receive wait fu according to the actual winning draw', (
   const expected = [{name:'门前清自摸和',han:1}, {name:'普通型',han:1}];
   assert.deepEqual(threePin.yaku, expected);
   assert.deepEqual(nineSou.yaku, expected);
-  assert.deepEqual(threePin.winningGroup, {type:'chi', kinds:[9,10,11], wait:'penchan'});
-  // Choosing 12p instead of 45p adds two edge-wait fu to an otherwise 30-fu tsumo.
-  assert.deepEqual([threePin.han,threePin.fu,threePin.tsumoDealer,threePin.tsumoOther], [2,40,1300,700]);
+  assert.equal(threePin.winningGroup.wait, 'ryanmen'); // Both 12p and 45p complete at an endpoint.
+  assert.deepEqual([threePin.han,threePin.fu,threePin.tsumoDealer,threePin.tsumoOther], [2,30,1000,500]);
   assert.deepEqual([nineSou.han,nineSou.fu,nineSou.winningGroup.wait], [2,40,'tanki']);
 });
 
