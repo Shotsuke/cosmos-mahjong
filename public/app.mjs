@@ -369,17 +369,13 @@ function renderRivers(g) {
   g.players.forEach((player, seat) => {
     let river = container.children[seat];
     if (!river) {
-      river = document.createElement('button');
-      river.type = 'button';
+      river = document.createElement('div');
+      river.setAttribute('role', 'group');
       river.className = 'discard-river river' + (seat - g.seat + 4) % 4;
-      river.dataset.seat = seat;
+      river.dataset.riverSeat = seat;
       container.append(river);
     }
-    const label = '放大' + player.name + '的牌河';
-    if (river.title !== label) {
-      river.title = label;
-      river.setAttribute('aria-label', label);
-    }
+    river.setAttribute('aria-label', player.name + '的牌河');
     const {html} = riverLayout(player.discards, g.lastDiscard?.seat === seat ? g.lastDiscard.tile : null);
     if (riverContents.get(river) === html) return;
     const previous = river.querySelector('.river-extension');
@@ -397,7 +393,7 @@ function renderRivers(g) {
 $('rivers').addEventListener('wheel', event => {
   const extension = event.target.closest('.river-extension');
   if (!extension || event.ctrlKey || extension.scrollWidth <= extension.clientWidth) return;
-  const seat = Number(extension.closest('[data-seat]').dataset.seat);
+  const seat = Number(extension.closest('[data-river-seat]').dataset.riverSeat);
   const rel = (seat - room.game.seat + 4) % 4;
   const {deltaX, deltaY} = event;
   const along = [deltaX, -deltaY, -deltaX, deltaY][rel];

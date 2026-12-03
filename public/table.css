@@ -168,6 +168,7 @@
   font-weight: 650;
 }
 
+.hd2 .hud-wind { transform: rotate(180deg); }
 .hud-wind.east { color: #e9c586; }
 .hud-name {
   grid-area: name;
