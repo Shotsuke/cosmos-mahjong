@@ -1,4 +1,4 @@
-import {botDrawPauseMs, declarationMs, discardToDrawMs, drawPauseMs, maxFlightMs} from './table-timing.mjs';
+import {botDrawPauseMs, declarationMs, drawPauseMs, maxFlightMs, riverPauseMs} from './table-timing.mjs';
 
 // Positions are in the felt's coordinate system. Keeping the seat angle separate
 // lets a flying tile follow the orientation of its source and destination.
@@ -193,7 +193,6 @@ export function createTableMotion(felt, audio, onOwnDiscard) {
   felt.append(layer);
   const pending = [], waiters = [], marked = new Set(), deferredDraws = new Set();
   let active = null, shownRemaining = null, latestRemaining = null;
-  let lastDiscard = null;
 
   function capture(game) {
     if (!game || doc.hidden) return null;
@@ -291,7 +290,6 @@ export function createTableMotion(felt, audio, onOwnDiscard) {
     audio?.stop();
     const previous = active;
     active = null;
-    lastDiscard = null;
     pending.length = 0;
     clearTimeout(previous?.timer);
     for (const animation of previous?.animations || []) animation.cancel();
@@ -360,27 +358,7 @@ export function createTableMotion(felt, audio, onOwnDiscard) {
       resolveWaiters();
       return;
     }
-    const group = pending[0];
-    // The following draw may arrive in another SSE update. Count time already
-    // spent at the river and leave human claim buttons available between updates.
-    if (lastDiscard && (lastDiscard.bot || group.bot) && (group.drawRel != null || group.discard && group.bot)) {
-      const wait = lastDiscard.at + discardToDrawMs - performance.now();
-      if (wait > 0) {
-        const hold = {group:{flights:[], holdRel:lastDiscard.rel}, animations:[]};
-        active = hold;
-        refresh();
-        hold.timer = setTimeout(() => {
-          if (active !== hold) return;
-          active = null;
-          run();
-        }, Math.ceil(wait));
-        // This timer owns the remainder even if the queue grows while waiting.
-        lastDiscard = null;
-        return;
-      }
-    }
-    lastDiscard = null;
-    pending.shift();
+    const group = pending.shift();
     const frame = { group, animations: [] };
     active = frame;
     try {
@@ -416,7 +394,6 @@ export function createTableMotion(felt, audio, onOwnDiscard) {
         // With this easing the tile has covered 96% of the distance at 65%
         // of the flight. Start the recording in time for its knock to land there.
         const contactMs = frame.animations.length ? duration * .65 : 0;
-        lastDiscard = {at:performance.now(), bot:group.bot, rel:group.discard.rel};
         audio?.play('discard', group.discard.rel, contactMs);
       }
       const waits = frame.animations.map(animation => animation.finished);
@@ -437,8 +414,20 @@ export function createTableMotion(felt, audio, onOwnDiscard) {
       Promise.allSettled(waits).then(() => {
         if (active !== frame) return;
         if (group.discard?.paysStick) audio?.play('stick', group.discard.rel);
-        active = null;
         layer.replaceChildren();
+        if (group.discard) {
+          // Reveal the actual river tile and keep this seat lit, even when the
+          // next draw or claim arrives in a separate update during the pause.
+          frame.group = {flights:[], holdRel:group.discard.rel};
+          refresh();
+          frame.timer = setTimeout(() => {
+            if (active !== frame) return;
+            active = null;
+            run();
+          }, riverPauseMs);
+          return;
+        }
+        active = null;
         run();
       });
     } catch {

@@ -45,7 +45,7 @@
   --meld-gap: clamp(2px, .35cqw, 5px);
   --meld-tile-gap: min(1px, .15cqh);
   --back-height: calc(var(--back-width) * 4 / 3);
-  --indicator-width: clamp(13px, min(3.55cqw, 4.4cqh), 33px);
+  --indicator-width: clamp(15px, min(4.05cqw, 5.15cqh), 39px);
   --indicator-padding: clamp(3px, .6cqh, 7px);
   --indicator-strip: calc(var(--indicator-width) * 4 / 3
     + 2 * var(--indicator-padding) + 2px + var(--clearance));
@@ -54,27 +54,16 @@
   --action-height: clamp(36px, 6cqh, 48px);
   --rack-margin: calc(var(--rack-edge) + var(--clearance));
   --above-rack: calc(var(--rack-margin) + var(--handW) * 4 / 3);
-  /* Size the cross and the four-kan racks once per viewport. Its cross
-     section is six widths and six heights, or fourteen tile widths. */
+  /* Six standing tiles across the wind panel plus three river rows on each
+     side span fourteen tile widths. Keep the cross fixed for the whole hand. */
   --header-band: clamp(46px, 8.5cqh, 70px);
   --footer-band: calc(var(--action-height) + var(--clearance));
   --river-space-x: calc(100cqw - 2 * var(--rack-margin) - 11 * var(--river-gap));
   --river-space-y: calc(100cqh - var(--above-rack) - var(--rack-margin) -
     var(--header-band) - var(--footer-band) - 11 * var(--river-gap));
-  --own-set-space: calc(100cqw - 2 * var(--rack-edge) - 2 * var(--handW) - var(--hand-gap) -
-    min(1.8cqw, 20px) - var(--clearance) - 3 * var(--meld-gap) - 12 * var(--meld-tile-gap));
-  --side-rack-space: calc(100cqh - var(--above-rack) -
-    2 * var(--back-width) - min(.75cqw, 1.1cqh, 10px) - 1px - var(--clearance) -
-    3 * var(--meld-gap) - 12 * var(--meld-tile-gap));
-  --side-set-space: calc(var(--side-rack-space) - var(--rack-margin));
-  /* Reserve up to four open kans at (3 + 4/3) widths per group. A stacked
-     kan can be two tiles deep. Keep both bounds independent of actual calls. */
-  --faceW: min(108px,
+  --faceW: min(120px, 4.7cqh, 5.2cqw,
     calc((var(--river-space-x) - 2 * var(--back-height)) / 14), calc((var(--river-space-x) - 2 * var(--meld-tile-gap)) / 18),
-    calc((var(--river-space-y) - var(--back-height)) / 14), calc((var(--river-space-y) - var(--meld-tile-gap)) / 16),
-    calc(var(--own-set-space) * 3 / 52),
-    calc((var(--side-set-space) - var(--back-height)) * 3 / 52), calc((var(--side-set-space) - var(--meld-tile-gap)) * 3 / 58),
-    calc((var(--side-rack-space) - var(--rack-edge) - var(--indicator-strip)) * 3 / 52));
+    calc((var(--river-space-y) - var(--back-height)) / 14), calc((var(--river-space-y) - var(--meld-tile-gap)) / 16));
   --faceH: calc(var(--faceW) * 4 / 3);
   --stack-depth: calc(2 * var(--faceW) + var(--meld-tile-gap));
   --side-reserve: calc(var(--rack-margin) + max(var(--back-height), var(--stack-depth)));
@@ -145,10 +134,10 @@
   grid-template-areas: "wind score" "wind name";
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto auto;
-  align-content: center;
+  align-content: end;
   align-items: center;
-  gap: min(1cqi, 3px) min(2cqi, 6px);
-  padding: 0;
+  gap: min(.7cqi, 2px) min(1.5cqi, 5px);
+  padding: 0 0 min(1.2cqi, 3px);
   line-height: 1;
   text-align: left;
   white-space: nowrap;
@@ -157,40 +146,47 @@
   transform: translate(-50%, -50%) rotate(var(--seat-angle, 0deg));
 }
 
-#game-screen .hd0 { left: 59%; top: 87%; }
-#game-screen .hd1 { left: 87%; top: 41%; --seat-angle: -90deg; }
-#game-screen .hd2 { left: 41%; top: 13%; grid-template-areas: "wind name" "wind score"; }
-#game-screen .hd3 { left: 13%; top: 59%; --seat-angle: 90deg; }
+#game-screen .hd0 { left: 59%; top: 88%; }
+#game-screen .hd1 { left: 88%; top: 41%; --seat-angle: -90deg; }
+#game-screen .hd2 {
+  left: 41%; top: 12%;
+  grid-template-areas: "wind name" "wind score";
+  align-content: start;
+  padding: min(1.2cqi, 3px) 0 0;
+}
+#game-screen .hd3 { left: 12%; top: 59%; --seat-angle: 90deg; }
 
 .hud-wind {
   grid-area: wind;
-  font-size: min(10cqi, 27px);
-  font-weight: 650;
+  font-size: min(8.6cqi, 24px);
+  font-weight: 600;
+  color: #c7d2c8;
+  text-shadow: none;
 }
 
 .hd2 .hud-wind { transform: rotate(180deg); }
-.hud-wind.east { color: #e9c586; }
 .hud-name {
   grid-area: name;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   color: #b7c4bd;
-  font-size: clamp(7px, 6.2cqi, 17px);
-  font-weight: 450;
+  font-size: clamp(7px, min(5cqi, 1.12vmin), 13px);
+  font-weight: 400;
   line-height: 1.12;
   text-shadow: none;
 }
 
 .hud-points, .hud-gap {
   grid-area: score;
-  font: 600 min(9.3cqi, 27px)/1 var(--mono);
+  font: 600 min(11.8cqi, 33px)/1 var(--font);
   font-variant-numeric: tabular-nums;
-  color: #f2e6c6;
+  color: #f1f2e9;
   text-shadow: none;
 }
 
 .hud-gap { display: none; }
+.hud-direction .wide-score { font-size: clamp(6.8px, 9.6cqi, 28px); }
 .table-hud[data-show-gaps] .hud-direction:has(.hud-gap) :is(.hud-name, .hud-points) { visibility: hidden; }
 .table-hud[data-show-gaps] .hud-gap {
   display: block;
@@ -214,8 +210,8 @@
   }
   .hud-name { font-size: 7px; }
   .hud-points, .hud-gap {
-    font-size: max(7.5px, 10.7cqi);
-    letter-spacing: -.035em;
+    font-size: max(8px, 12cqi);
+    letter-spacing: -.02em;
   }
   .table-hud[data-show-gaps] .hud-gap { grid-area: score; }
   .hud-centre { gap: 0; }
@@ -468,6 +464,7 @@ body[data-screen="game"] #modal .tile {
   cursor: grabbing;
 }
 
+#game-screen .hand-tile.kuikae,
 #game-screen .choosing-riichi .hand-tile:disabled:not(.riichi-candidate) {
   filter: brightness(.6) saturate(.6);
 }
@@ -670,9 +667,6 @@ body[data-screen="game"] #modal .tile {
 
 /* Short landscape tables can use the full width for action buttons. */
 @media (min-aspect-ratio: 7/4) and (max-height: 490px) {
-  #game-screen .felt {
-    --header-band: 0px;
-  }
   .table-play-area {
     max-width: calc(100% - 2 * var(--action-inset));
   }
@@ -691,14 +685,32 @@ body[data-screen="game"] #modal .tile {
 }
 
 @container (max-aspect-ratio: 4/5) {
-  .seat-line2 {
-    width: min(80cqw, 70cqh);
+  .seat-line2 { width: min(80cqw, 70cqh); }
+}
+@container (max-aspect-ratio: 1) {
+  #game-screen .seat-line0:has(.seat-melds > div) { column-gap: 2px; }
+  #game-screen .seat-line0:has(.seat-melds > div) #own-rack {
+    justify-content: flex-start;
+    gap: .5px;
+    --draw-separation: 2px;
   }
 }
+@media (min-aspect-ratio: 5/4) {
+  #game-screen .felt {
+    --header-band: 0px;
+    --footer-band: var(--clearance);
+  }
+}
+@media (max-width: 620px) and (max-aspect-ratio: 1) {
+  #game-screen .felt { --footer-band: calc(var(--action-height) + var(--clearance) + 16px); }
+}
 
-/* On narrower tables the far rack may span almost the entire width after four
-   calls. Give it a fixed row below the indicators even on the first draw. */
-@container (max-aspect-ratio: 7/4) {
+/* Near square, keep the far rack to the right of the five indicators.
+   Portrait tables have enough height to put it just below them instead. */
+@container (5/4 <= aspect-ratio < 3/2) {
+  .seat-line2 { left: 55%; }
+}
+@container (aspect-ratio < 5/4) {
   .seat-line2 { top: calc(var(--rack-edge) + var(--indicator-strip)); }
 }
 

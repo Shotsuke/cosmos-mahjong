@@ -132,6 +132,14 @@ export function sequenceOptions(hand, discard) {
   return result;
 }
 
+// Kinds that could complete the two physical tiles exposed from hand in a chi or pon.
+export function callCompletionKinds(tiles) {
+  const [a,b] = tiles.map(kindOf);
+  if (a === b) return [a];
+  return withKind[a].filter(group => group.kinds.includes(b))
+    .map(group => group.kinds.find(k => k !== a && k !== b));
+}
+
 function completeShape(state) {
   return (!state.sets.some(g => g.type === 'kan') && hasOrphans(state.all)) ||
     (!state.sets.length && hasSevenPairs(state.counts)) || decompose(state.counts, () => true);

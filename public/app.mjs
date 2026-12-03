@@ -318,9 +318,9 @@ function renderHud(g) {
     return '<button type="button" class="hud-direction hd' + rel + (live && turn === seat ? ' hd-active' : '') +
       '" data-seat="' + seat + '" aria-label="' + label + '"' +
       (gap ? ' aria-description="该席点数减去自家点数为 ' + gap + ' 点"' : '') + '>' +
-      '<span class="hud-wind' + (p.wind === 0 ? ' east' : '') + '">' + wind + '</span>' +
-      '<span class="hud-name">' + name + '</span><b class="hud-points">' + points +
-      '</b>' + (gap ? '<b class="hud-gap">' + gap + '</b>' : '') +
+      '<span class="hud-wind">' + wind + '</span>' +
+      '<span class="hud-name">' + name + '</span><b class="hud-points' + (points.length >= 9 ? ' wide-score' : '') + '">' + points +
+      '</b>' + (gap ? '<b class="hud-gap' + (gap.length >= 9 ? ' wide-score' : '') + '">' + gap + '</b>' : '') +
       '</button><span class="hud-turn-light" aria-hidden="true"></span>';
   });
   $('hud').innerHTML = seats.join('') + '<div class="hud-centre"><strong class="hud-round">' + roundName(g) + '</strong><span class="hud-wall">余 <b>' + (tableMotion.remaining ?? g.remaining) + '</b> 张</span><div class="hud-sticks"><span title="本场"><i class="honba-stick"></i>' + g.honba + '</span><span title="供托立直棒"><i class="point-stick"></i>' + g.riichiSticks + '</span></div></div>';
@@ -424,6 +424,7 @@ function renderTable(g, foldingDiscard = null) {
   const player = g.players[g.seat];
   const cutType = choosingRiichi ? 'riichi' : 'discard';
   const cuts = new Set(g.actions.filter(a => a.type === cutType).map(a => a.tile));
+  const postCallDiscard = g.turn === g.seat && g.phase === 'turn' && player.drawnTile == null;
   const automaticCut = g.controls?.autoDiscard && player.drawnTile != null;
   const rack = $('own-rack');
   rack.classList.toggle('choosing-riichi', choosingRiichi);
@@ -440,6 +441,7 @@ function renderTable(g, foldingDiscard = null) {
   const html = order.map(tile => {
     const legal = !player.riichi && !automaticCut && !choosingMeld && cuts.has(tile);
     const classes = ['hand-tile'];
+    if (postCallDiscard && !cuts.has(tile)) classes.push('kuikae');
     if (tile === player.drawnTile) classes.push('drawn');
     if (tile === selected) classes.push('selected');
     if (choosingRiichi && legal) classes.push('riichi-candidate');
@@ -1099,6 +1101,7 @@ function rulesModal() {
     '<p>以四人立直麻将为基础，数牌、风牌、三元牌各自循环。個室的实际配置可在「房间规则」查看。</p>' +
     ruleExamplesHTML() +
     '<h3>循环顺子的组成</h3>' + groups +
+    '<h3>禁止食替</h3><p>吃、碰后立即打出的那张牌，不能与刚从手里拿出的两张牌再组成顺子或刻子。用二三万吃一万，这一打禁一万和四万；用二四万吃三万，或用两张三万碰三万，这一打只禁三万。循环顺子也按此判定，赤五与普通五视为同一种牌。</p>' +
     '<h3>宝牌与计点</h3><p>开局翻开一张表宝指示牌。任何一家宣告杠，立即再翻一张，至多四杠、五张指示牌。抢杠也按新指示牌结算。立直和牌时，每张已翻开的表宝指示牌下方都翻开一张里宝指示牌。例如上家开过一杠，你立直自摸或荣和时，就看两张表宝、两张里宝。</p>' +
     '<p>有一发、食断、后付、切上满贯。五万、五筒、五索各有 1 张赤牌。支持复合役满，单项役满计一倍，其余役合计上限为三倍满。</p>' +
     '<h3>思考时间</h3><p>每次操作有 8 秒，超出后扣本小局共用的 30 秒长考。超时会摸切，吃碰后打出右起第一张合法舍牌。等待鸣牌或荣和时超时视作跳过。每小局重新补满长考。</p>' +

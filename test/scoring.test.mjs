@@ -58,6 +58,20 @@ test('number edges are two-sided and standard closed shape earns ordinary', () =
   assert.equal(result.ron, 2000);
 });
 
+test('a 12p wait earns pinfu on both ends and ordinary only on 3p', () => {
+  const hand = '12456p12345677s';
+  assert.deepEqual(waits(tiles(hand)), [11,17]);
+  for (const [win, yaku, han, ron] of [
+    ['3p', ['平和','普通型'], 2, 2000],
+    ['9p', ['平和'], 1, 1000]
+  ]) {
+    const result = score(hand + win);
+    assert.deepEqual(names(result), yaku);
+    assert.equal(result.winningGroup.wait, 'ryanmen');
+    assert.deepEqual([result.han, result.fu, result.ron], [han,30,ron]);
+  }
+});
+
 test('the recorded 9m discard completes 8-9-1m in the middle for 4 han 40 fu', () => {
   const hand = [2,20,24,29,31,33,36,40,41,42,49,50,67,68];
   const winTile = 33;

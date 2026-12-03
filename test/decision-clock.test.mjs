@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createMatch} from '../game/match.mjs';
-import {motionBudgetMs} from '../public/table-timing.mjs';
+import {drawPauseMs, maxFlightMs, motionBudgetMs, riverPauseMs} from '../public/table-timing.mjs';
 import {acknowledgeDecision, canAdvanceOnPoll, decisionClockView, markTableSeen, syncDecisionClock} from '../server/decision-clock.mjs';
 
 function roomWith(bots, dealer = 0) {
@@ -63,11 +63,18 @@ test('kan completion, simultaneous ron and consecutive automatic batches reserve
   assert.equal(room.clock.wakeAt, null);
 });
 
-test('all-human rooms use the human-only motion budget', () => {
-  const room = roomWith([false,false,false,false]);
-  room.match.log.push({type:'discard',seat:0}, {type:'draw',seat:1});
-  syncDecisionClock(room, 2000);
-  assert.equal(room.clock.visibleAt[0], 2000 + motionBudgetMs('discard',false,false) + motionBudgetMs('draw',false,false));
+test('the next human receives the full eight seconds after the discard lands and the river pause finishes', () => {
+  for (const type of ['discard', 'riichi']) {
+    const room = roomWith([false,false,false,false]);
+    room.match.log.push({type,seat:0}, {type:'draw',seat:1});
+    room.match.turn = 1;
+    syncDecisionClock(room, 2000);
+    const end = 2000 + maxFlightMs + riverPauseMs + drawPauseMs;
+    assert.equal(room.clock.visibleAt[1], end);
+    assert.ok(decisionClockView(room, 1, end).freeUntil >= end + 8000);
+    acknowledgeDecision(room, 1, end);
+    assert.equal(decisionClockView(room, 1, end).freeUntil, end + 8000);
+  }
 });
 
 test('a saved single estimate migrates independently for each viewer, including an action received before ready', () => {

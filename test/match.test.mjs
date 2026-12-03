@@ -520,6 +520,89 @@ test('cosmos chi accepts adjacent honors, disallows alternative-end kuikae and m
   assert.deepEqual(afterDiscard.publicLog[afterCall.publicLog.length], {type:'discard', seat:1, tile:list[0].tile, tsumogiri:false});
 });
 
+test('the first post-call discard excludes exactly the kinds that complete the two exposed tiles', () => {
+  for (const [type, offered, pair, banned, held] of [
+    ['chi',0,[1,2],[0,3],[0,3]],
+    ['chi',2,[1,3],[2],[2,0,4]],
+    ['pon',2,[2,2],[2],[2,0,4]],
+    ['chi',1,[2,3],[1,4],[1,4,4,4,4]], // Includes the red five and all three plain fives.
+    ['chi',0,[7,8],[0,6],[0,6]],
+    ['chi',28,[27,29],[28,30],[28,30]],
+    ['chi',32,[31,33],[32],[32,31,33]]
+  ]) {
+    const g = fixture([[],[...pair,...held]], offered);
+    discardDrawn(g,0);
+    const call = actions(g,1).find(a => a.type === type && a.tiles.every((id,i) => (id >> 2) === pair[i]));
+    assert.ok(call);
+    applyAction(g,1,call);
+    passOthers(g);
+    const saved = structuredClone(g);
+    if (offered === 28) saved.players[1].forbidden = [28]; // Old saves missed the alternative north wind.
+    const hand = saved.players[1].hand;
+    const legal = actions(saved,1).map(a => a.tile);
+    assert.deepEqual(legal, hand.filter(t => !banned.includes(t >> 2)));
+    for (const tile of hand.filter(t => banned.includes(t >> 2))) {
+      assert.throws(() => applyAction(saved,1,{type:'discard',tile}));
+    }
+    assert.ok(legal.includes(timeoutAction(saved,1).tile));
+    saved.players[1].bot = true;
+    runBots(saved);
+    assert.ok(legal.includes(saved.players[1].discards[0].tile));
+    applyAction(g,1,{type:'discard',tile:legal[0]});
+    passOthers(g);
+    for (const seat of [2,3,0]) {
+      discardDrawn(g,seat);
+      passOthers(g);
+    }
+    assert.ok(actions(g,1).some(a => a.type === 'discard' && banned.includes(a.tile >> 2)));
+  }
+});
+
+test('a chi with no possible following cut is withheld, including when restoring an older claim window', () => {
+  const oldClaim = {type:'chi',tiles:[]};
+  const g = fixture([[],[27,29,30,30,0,0,0,1,1,1,2,2,2],[28,28,28]],28);
+  const p = g.players[1];
+  for (const k of [0,1,2]) {
+    const tiles = p.hand.filter(t => t >> 2 === k);
+    p.melds.push({type:'pon',open:true,tiles,calledTile:tiles[0],from:0});
+    p.hand = p.hand.filter(t => !tiles.includes(t));
+  }
+  oldClaim.tiles = p.hand.slice(0,2);
+  discardDrawn(g,0);
+  assert.ok(available(g,2,'pon'));
+  assert.ok(!actions(g,1).some(a => a.type === 'chi' && a.tiles.every((id,i) => id === oldClaim.tiles[i])));
+  for (const queued of [false,true]) {
+    const old = structuredClone(g);
+    delete old.pending.kuikaeChecked;
+    old.pending.options[1] = [oldClaim,{type:'pass'}];
+    if (queued) old.pending.replies[1] = oldClaim;
+    else {
+      assert.deepEqual(actions(old,1),[{type:'pass'}]);
+      assert.throws(() => applyAction(old,1,oldClaim));
+    }
+    advanceAutomaticTurns(old);
+    applyAction(old,2,{type:'pass'});
+    passOthers(old);
+    assert.equal(old.turn,1);
+    assert.ok(old.players[1].drawnTile != null);
+    assert.equal(old.players[1].melds.length,3);
+  }
+  // If an older table already physically exposed this call, allow its original
+  // single discard only when applying the correction would otherwise strand it.
+  const old = structuredClone(g);
+  old.phase = 'turn';
+  old.pending = null;
+  old.turn = 1;
+  const caller = old.players[1], offered = g.lastDiscard.tile;
+  caller.melds.push({type:'chi',open:true,tiles:[...oldClaim.tiles,offered],from:0,calledTile:offered});
+  caller.hand = caller.hand.filter(t => !oldClaim.tiles.includes(t));
+  caller.forbidden = [28];
+  old.log.push({type:'chi',seat:1,from:0,tile:offered,tiles:oldClaim.tiles});
+  assert.deepEqual(actions(old,1).map(a => a.tile), caller.hand);
+  applyAction(old,1,timeoutAction(old,1));
+  assert.equal(caller.discards.length,1);
+});
+
 test('kan draws first rinshan, freezes a live tile, flips the extra indicator immediately', () => {
   const g = fixture([[9,9,9]], 9);
   const before = viewMatch(g, 0);

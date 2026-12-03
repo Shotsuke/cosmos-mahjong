@@ -3,15 +3,15 @@ export const declarationMs = 560;
 export const drawPauseMs = 120;
 export const maxFlightMs = 158;
 export const botDrawPauseMs = 420;
-// Measured from the start of the discard flight, including the flight itself.
-export const discardToDrawMs = 360;
+// Begins once the discarded tile is visibly at rest in its river.
+export const riverPauseMs = 400;
 
-export function motionBudgetMs(type, isBot, hasBots = true) {
+export function motionBudgetMs(type, isBot) {
   switch (type) {
     case 'draw':
     case 'rinshan': return isBot ? botDrawPauseMs : drawPauseMs;
     case 'discard':
-    case 'riichi': return hasBots ? discardToDrawMs : maxFlightMs;
+    case 'riichi': return maxFlightMs + riverPauseMs;
     case 'kanComplete': return maxFlightMs;
     case 'chi':
     case 'pon':

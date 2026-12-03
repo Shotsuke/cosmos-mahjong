@@ -10,7 +10,6 @@ const DELIVERY_GRACE_MS = 2200;
 function budgetSince(game, start) {
   let duration = 0;
   const log = game.log;
-  const hasBots = game.players.some(p => p.bot);
   for (let i = start; i < log.length; i++) {
     const {type, seat} = log[i];
     const bot = Boolean(game.players[seat]?.bot);
@@ -22,10 +21,10 @@ function budgetSince(game, start) {
       const previous = log[prior]?.type;
       if (type === 'ron' && previous === 'ron') continue;
       if (type === 'rinshan' && (previous === 'kakan' || previous === 'ankan')) {
-        duration += motionBudgetMs('kanComplete', bot, hasBots);
+        duration += motionBudgetMs('kanComplete', bot);
       }
     }
-    duration += motionBudgetMs(type, bot, hasBots);
+    duration += motionBudgetMs(type, bot);
   }
   return duration;
 }

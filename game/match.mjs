@@ -1,7 +1,7 @@
 import { normalizeRules, DEFAULT_RULES } from '../public/ruleset.mjs';
 import { DEFAULT_HAND_CONTROLS } from '../public/hand-controls.mjs';
 import { leadingSeat, planHandEnd } from './round-rules.mjs';
-import { canRiichiKan, isComplete, scoreHand, sequenceOptions, waits } from './scoring.mjs';
+import { callCompletionKinds, canRiichiKan, isComplete, scoreHand, sequenceOptions, waits } from './scoring.mjs';
 
 const SEATS = [0, 1, 2, 3];
 const RED = new Set([16, 52, 88]);
@@ -49,9 +49,10 @@ function startHand(state, wall, commitment) {
   });
   for (const p of state.players) {
     delete p.rackOrder;
+    delete p.forbidden;
     Object.assign(p, {
       hand: [], drawnTile: null, melds: [], discards: [], riichi: 0, ippatsu: false,
-      tempFuriten: false, riichiFuriten: false, forbidden: [], rinshan: false,
+      tempFuriten: false, riichiFuriten: false, rinshan: false,
       controls: {...DEFAULT_HAND_CONTROLS, autoSort:p.controls?.autoSort ?? DEFAULT_HAND_CONTROLS.autoSort}
     });
   }
@@ -85,7 +86,7 @@ function draw(state, seat, rinshan = false) {
   const player = state.players[seat];
   const tile = rinshan ? state.wall[136 - state.kans] : state.wall[state.cursor++];
   player.hand.push(tile);
-  Object.assign(player, { drawnTile: tile, forbidden: [], tempFuriten: false, rinshan });
+  Object.assign(player, { drawnTile: tile, tempFuriten: false, rinshan });
   state.phase = 'turn';
   state.turn = seat;
   state.log.push({ type: rinshan ? 'rinshan' : 'draw', seat, tile });
@@ -116,8 +117,15 @@ function turnActions(state) {
   if (rules.abortiveDraws && !state.called && !p.discards.length && p.drawnTile != null &&
       new Set(p.hand.map(kind).filter(outside)).size >= 9) actions.push({ type: 'abortNine' });
   const ready = new Map();
+  const call = p.drawnTile == null ? state.log.at(-1) : null;
+  let forbidden = call && (call.type === 'chi' || call.type === 'pon') ? callCompletionKinds(call.tiles) : [];
+  // An older hand may already have committed a call that leaves no discard
+  // under the corrected wind rule. Finish that one discard under its saved ruling.
+  if (p.forbidden?.length && forbidden.length && !p.hand.some(tile => !forbidden.includes(kind(tile)))) {
+    forbidden = p.forbidden;
+  }
   for (const tile of p.hand) {
-    if (p.forbidden.includes(kind(tile)) || (p.riichi && tile !== p.drawnTile)) continue;
+    if (forbidden.includes(kind(tile)) || (p.riichi && tile !== p.drawnTile)) continue;
     actions.push({ type: 'discard', tile });
     if (!canRiichi) continue;
     const k = kind(tile);
@@ -151,16 +159,9 @@ function pairs(tiles) {
   return tiles.flatMap((tile, i) => tiles.slice(i + 1).map(other => [tile, other]));
 }
 
-function bannedAfterCall(type, tiles, tile) {
-  if (type !== 'chi') return [kind(tile)];
-  const a = kind(tiles[0]), b = kind(tiles[1]);
-  const start = a < 27 ? Math.floor(a / 9) * 9 : a < 31 ? 27 : 31;
-  const size = a < 27 ? 9 : a < 31 ? 4 : 3;
-  // Suji-kuikae applies to adjacent tiles; the alternative end is also forbidden.
-  const cyclic = n => start + (n - start + size) % size;
-  if (cyclic(a + 1) === b) return [...new Set([kind(tile), cyclic(a - 1), cyclic(b + 1)])];
-  if (cyclic(b + 1) === a) return [...new Set([kind(tile), cyclic(b - 1), cyclic(a + 1)])];
-  return [kind(tile)];
+function canDiscardAfterCall(hand, tiles) {
+  const forbidden = callCompletionKinds(tiles);
+  return hand.some(tile => !tiles.includes(tile) && !forbidden.includes(kind(tile)));
 }
 
 function fourKanDraw(state) {
@@ -195,7 +196,7 @@ function claimOptions(state, seat, from, tile, chankan, ankan) {
       const key = type + equivalentKey(tiles, rulesOf(state).redFives);
       if (seen.has(key)) return;
       seen.add(key);
-      if (type !== 'kan' && !without(p.hand, tiles).some(id => !bannedAfterCall(type, tiles, tile).includes(kind(id)))) return;
+      if (type !== 'kan' && !canDiscardAfterCall(p.hand, tiles)) return;
       actions.push({ type, tiles: sorted(tiles) });
     }
     for (const pair of pairs(copies)) offer('pon', pair);
@@ -210,7 +211,7 @@ function claimOptions(state, seat, from, tile, chankan, ankan) {
 
 function beginClaims(state, from, tile, { declare = 0, chankan = false, ankan = false } = {}) {
   const options = SEATS.map(seat => seat === from ? [] : claimOptions(state, seat, from, tile, chankan, ankan));
-  state.pending = { from, tile, declare, chankan, ankan, options, replies: [null, null, null, null] };
+  state.pending = { from, tile, declare, chankan, ankan, options, replies: [null, null, null, null], kuikaeChecked:true };
   state.phase = 'claim';
   resolveClaims(state);
 }
@@ -220,6 +221,7 @@ function discard(state, seat, tile, declare) {
   const tsumogiri = tile === p.drawnTile;
   p.hand = without(p.hand, [tile]);
   p.drawnTile = null;
+  delete p.forbidden;
   const riichi = declare && !p.discards.length && !state.called ? 2 : declare ? 1 : 0;
   p.discards.push({ tile, riichi: Boolean(riichi), called: false, tsumogiri });
   p.ippatsu = false;
@@ -264,7 +266,6 @@ function applyCall(state, seat, { type, tiles }, from, tile) {
   p.melds.push(meld);
   p.hand = without(p.hand, tiles);
   p.drawnTile = null;
-  p.forbidden = bannedAfterCall(type, tiles, tile);
   p.rinshan = false;
   state.players[from].discards.at(-1).called = true;
   state.log.push({ type, seat, from, tile, tiles });
@@ -277,8 +278,23 @@ function applyCall(state, seat, { type, tiles }, from, tile) {
   }
 }
 
+function checkedClaims(state) {
+  const pending = state.pending;
+  if (!pending.kuikaeChecked) {
+    // Older saves cached their offers and may already have a reply queued.
+    // Preserve pass so a waiting decision can resolve by the usual path.
+    for (const seat of SEATS) {
+      const legal = action => !['chi', 'pon'].includes(action.type) || canDiscardAfterCall(state.players[seat].hand, action.tiles);
+      pending.options[seat] = pending.options[seat].filter(legal);
+      if (pending.replies[seat] && !legal(pending.replies[seat])) pending.replies[seat] = {type:'pass'};
+    }
+    pending.kuikaeChecked = true;
+  }
+  return pending;
+}
+
 function resolveClaims(state) {
-  const { options, replies, from, tile, declare, chankan, ankan } = state.pending;
+  const { options, replies, from, tile, declare, chankan, ankan } = checkedClaims(state);
   const rules = rulesOf(state);
   const order = [1, 2, 3].map(i => (from + i) % 4);
   // A lower-priority chi must not hold up a confirmed ron or pon. A closer seat
@@ -319,7 +335,7 @@ function actionsFor(state, seat) {
   const player = state.players[seat];
   const controls = player.controls ?? DEFAULT_HAND_CONTROLS;
   if (state.phase === 'claim' && !state.pending.replies[seat]) {
-    const offers = state.pending.options[seat];
+    const offers = checkedClaims(state).options[seat];
     return controls.noCalls ? offers.filter(a => a.type === 'ron' || a.type === 'pass') : offers;
   }
   if (state.phase !== 'turn' || state.turn !== seat) return [];
@@ -690,7 +706,7 @@ function automaticHumanAction(state, seat, actions) {
   const controls = player.controls ?? DEFAULT_HAND_CONTROLS;
   const win = actions.find(a => a.type === 'ron' || a.type === 'tsumo');
   if (win) return controls.autoWin ? win : null;
-  if (state.phase === 'claim') return controls.noCalls ? actions.find(a => a.type === 'pass') : null;
+  if (state.phase === 'claim') return controls.noCalls || actions.length === 1 ? actions.find(a => a.type === 'pass') : null;
   if ((player.riichi || controls.autoDiscard) && actions.length === 1 &&
       actions[0].type === 'discard' && actions[0].tile === player.drawnTile) return actions[0];
   return null;

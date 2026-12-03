@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTableMotion } from '../public/table-motion.mjs';
-import {botDrawPauseMs, discardToDrawMs} from '../public/table-timing.mjs';
-import { moveTileBefore } from '../public/hand-rack.mjs';
+import {botDrawPauseMs, riverPauseMs} from '../public/table-timing.mjs';
+import { createHandRack, moveTileBefore } from '../public/hand-rack.mjs';
 
 test('pending rack edits move exact tile copies and leave a changed hand intact if an anchor is gone', () => {
   const hand = [16, 17, 21, 23];
@@ -101,7 +101,44 @@ function fixture(count = 3, audio, onOwnDiscard) {
   function placeTile(zone, tile, left, top, names, width, height) {
     targets.set('.' + zone + ' [data-motion-tile="' + tile + '"]', box(left, top, names, width, height));
   }
-  return { game, reduced, listeners, backs, drawn, discard, kan, moving, finishStep, rack, controls, renderOwnDraw, motion, words, reserveDraw, placeTile, wall, directions };
+  return { game, reduced, listeners, backs, drawn, discard, kan, moving, finishStep, rack, controls, renderOwnDraw, motion, words, reserveDraw, placeTile, wall, directions, box };
+}
+
+test('a reused concealed tile gains and loses its kuikae mark on the post-call discard', () => {
+  const {rack,box} = fixture();
+  const doc = new EventTarget(), win = new EventTarget();
+  doc.defaultView = win;
+  win.matchMedia = () => ({matches:true});
+  rack.ownerDocument = doc;
+  rack.addEventListener = rack.removeAttribute = () => {};
+  rack.insertBefore = tile => rack.append(tile);
+  let source;
+  doc.createElement = () => ({content:{children:[source]}});
+  const hand = createHandRack(rack, () => {});
+  function render(blocked, manual = false) {
+    source = box(0,0,blocked ? ['kuikae'] : []);
+    source.dataset.tile = '16';
+    source.disabled = blocked && !manual;
+    source.hasAttribute = key => key === 'data-tile';
+    source.removeAttribute = () => {};
+    hand.render('same-hand', '', manual);
+  }
+  render(false);
+  const tile = rack.children[0];
+  render(true);
+  assert.equal(rack.children[0],tile);
+  assert.ok(tile.classList.contains('kuikae') && tile.disabled);
+  render(true,true);
+  assert.ok(tile.classList.contains('kuikae') && !tile.disabled);
+  render(false);
+  assert.equal(rack.children[0],tile);
+  assert.ok(!tile.classList.contains('kuikae') && !tile.disabled);
+});
+
+async function settleDiscard(finishStep, timers) {
+  await finishStep();
+  timers.tick(riverPauseMs);
+  await new Promise(resolve => setImmediate(resolve));
 }
 
 test('the wind cursor follows each discard and draw in a batch before returning to the live turn', async t => {
@@ -118,14 +155,19 @@ test('the wind cursor follows each discard and draw in a batch before returning 
     const playback = motion.play(before, game);
     assert.deepEqual(lit(), [1]);
     await finishStep();
+    t.mock.timers.tick(riverPauseMs - 1);
+    assert.deepEqual(lit(), [1]);
+    t.mock.timers.tick(1);
     assert.deepEqual(lit(), [2]);
     t.mock.timers.tick(120);
+    await settleDiscard(finishStep, t.mock.timers);
     await playback;
     assert.deepEqual(lit(), []);
   }
 });
 
-test('fold an own hand on its discard frame with the same flight duration, after earlier discards', async () => {
+test('fold an own hand on its discard frame with the same flight duration, after earlier discards', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
   const folds = [];
   const {game, motion, discard, finishStep} = fixture(3, null, (tile, duration) => folds.push([tile, duration]));
   const before = motion.capture(structuredClone(game));
@@ -135,9 +177,10 @@ test('fold an own hand on its discard frame with the same flight duration, after
   discard(28, false);
   const playback = motion.play(before, game);
   assert.deepEqual(folds, []);
-  await finishStep();
+  await settleDiscard(finishStep, t.mock.timers);
   assert.deepEqual(folds, [[0, 153]]);
-  await finishStep();
+  await settleDiscard(finishStep, t.mock.timers);
+  await settleDiscard(finishStep, t.mock.timers);
   await playback;
 });
 
@@ -156,7 +199,7 @@ test('wall counts follow individual draws across overlapping snapshots, includin
   draw(3);
   const first = motion.play(before, game);
   assert.equal(motion.remaining, 4);
-  await finishStep();
+  await settleDiscard(finishStep, t.mock.timers);
   assert.equal(wall.textContent, '3');
   const interleaved = motion.capture(structuredClone(game));
   draw(0);
@@ -166,7 +209,7 @@ test('wall counts follow individual draws across overlapping snapshots, includin
   for (const value of [2, 1, 0]) {
     t.mock.timers.tick(120);
     await finishStep();
-    if (value === 2) await finishStep(); // discard flight between these two draws
+    if (value === 2) await settleDiscard(finishStep, t.mock.timers);
     assert.equal(wall.textContent, String(value));
   }
   await Promise.all([first,last]);
@@ -196,7 +239,8 @@ test('reduced motion keeps wall steps readable and a cancelled queue synchronize
   assert.equal(motion.remaining, null);
 });
 
-test('opponent cuts use an anonymous standing tile or the separate drawn tile, in server order', async () => {
+test('opponent cuts use an anonymous standing tile or the separate drawn tile, in server order', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
   const { game, backs, drawn, motion, discard, moving, finishStep } = fixture();
   const before = motion.capture(structuredClone(game));
   const first = discard(24, false), second = discard(31, true);
@@ -206,16 +250,17 @@ test('opponent cuts use an anonymous standing tile or the separate drawn tile, i
   assert.equal(moving().length, 1);
   assert.match(moving()[0].frames[0].transform, /^translate\(522.5px,(260|280|300)px\)/);
   assert.ok(second.classList.contains('motion-arriving'));
-  await finishStep();
+  await settleDiscard(finishStep, t.mock.timers);
   assert.equal(first.classList.contains('motion-arriving'), false);
   assert.match(moving()[0].frames[0].transform, /^translate\(522.5px,220px\)/);
-  await finishStep();
+  await settleDiscard(finishStep, t.mock.timers);
   await complete;
   assert.equal(second.classList.contains('motion-arriving'), false);
 });
 
-test('virtual drawn slot is beyond the hand, and cancellation drains pending snapshots', async () => {
-  const { game, motion, discard, moving, reduced, listeners } = fixture();
+test('virtual drawn slot is beyond the hand, and cancellation drains pending snapshots', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const { game, motion, discard, moving, reduced, listeners, finishStep } = fixture();
   game.players[1].hasDrawnTile = false;
   const before = motion.capture(structuredClone(game));
   const first = discard(50, true), pending = discard(51, false);
@@ -227,13 +272,17 @@ test('virtual drawn slot is beyond the hand, and cancellation drains pending sna
   listeners.get('change')();
   await Promise.all([finish, sameVersion]);
   for (const tile of [first, pending]) assert.equal(tile.classList.contains('motion-arriving'), false);
+  await finishStep();
   const staticView = motion.capture(structuredClone(game));
   discard(52, true);
-  await motion.play(staticView, game);
-  assert.equal(moving().length, 1);
+  const staticDiscard = motion.play(staticView, game);
+  assert.equal(moving().length, 0);
+  await settleDiscard(finishStep, t.mock.timers);
+  await staticDiscard;
 });
 
-test('a batched opponent tsumogiri starts at the measured empty draw slot even after a meld', async () => {
+test('a batched opponent tsumogiri starts at the measured empty draw slot even after a meld', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
   const { game, motion, discard, moving, reserveDraw, finishStep } = fixture(10);
   game.players[1].hasDrawnTile = false;
   game.players[1].melds.push({ type:'chi', tiles:[12,16,20] });
@@ -242,7 +291,7 @@ test('a batched opponent tsumogiri starts at the measured empty draw slot even a
   discard(31, true);
   const done = motion.play(before, game);
   assert.match(moving()[0].frames[0].transform, /^translate\(522.5px,84px\)/);
-  await finishStep();
+  await settleDiscard(finishStep, t.mock.timers);
   await done;
 });
 
@@ -309,7 +358,7 @@ test('tsumo makes the newly dealt winning tile visible when its declaration star
   game.publicLog.push({ type:'tsumo', seat:0, from:0, tile:47 });
   const done = motion.play(before, game);
   assert.ok(draw.classList.contains('motion-deferred-draw'));
-  await finishStep();
+  await settleDiscard(finishStep, t.mock.timers);
   assert.deepEqual(words(), [['0','自摸']]);
   assert.equal(draw.classList.contains('motion-deferred-draw'), false);
   t.mock.timers.tick(560);
@@ -420,10 +469,8 @@ test('the draw is silent and the declaration discard sounds once, including with
     assert.deepEqual(heard, []);
     t.mock.timers.tick(120);
     await finishStep();
-    if (!reducedMotion) {
-      assert.deepEqual(heard, [['riichi',1],['discard',1]]);
-      await finishStep();
-    }
+    assert.deepEqual(heard, [['riichi',1],['discard',1]]);
+    await settleDiscard(finishStep, t.mock.timers);
     assert.deepEqual(heard, [['riichi',1],['discard',1],['ron',2],['ron',3]]);
     const same = motion.play(motion.capture(structuredClone(game)), game);
     t.mock.timers.tick(560);
@@ -433,7 +480,8 @@ test('the draw is silent and the declaration discard sounds once, including with
   }
 });
 
-test('each confirmed discard schedules its audible contact from its own flight, with no delay for static tiles', async () => {
+test('each confirmed discard schedules its audible contact from its own flight, with no delay for static tiles', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
   for (const reducedMotion of [false, true]) {
     const cues = [];
     const {game, motion, reduced, discard, finishStep} = fixture(3, {
@@ -447,8 +495,8 @@ test('each confirmed discard schedules its audible contact from its own flight, 
     assert.deepEqual(cues, [['discard', 1, reducedMotion ? 0 : 153 * .65]]);
     // A duplicate room update cannot schedule either tile an extra time.
     const duplicate = motion.play(motion.capture(structuredClone(game)), game);
-    if (!reducedMotion) await finishStep();
-    await finishStep();
+    await settleDiscard(finishStep, t.mock.timers);
+    await settleDiscard(finishStep, t.mock.timers);
     await Promise.all([playback, duplicate]);
     assert.deepEqual(cues[1], ['discard', 1, reducedMotion ? 0 : 158 * .65]);
     assert.equal(cues.length, 2);
@@ -482,10 +530,9 @@ test('bot draw and discard beats follow the public order across updates, includi
     assert.deepEqual(cues, []);
     await advance(botDrawPauseMs);
     await finishStep(); // Land the flight that the draw timer just started.
-    await first;
     assert.deepEqual(cues.at(-1), ['discard',1,botDrawPauseMs]);
     assert.equal(riverTile.classList.contains('motion-arriving'), false);
-    assert.equal(controls.inert, false); // A human may claim as soon as the tile lands.
+    assert.equal(controls.inert, true);
 
     await advance(200);
     const beforeDraw = motion.capture(structuredClone(game));
@@ -493,20 +540,21 @@ test('bot draw and discard beats follow the public order across updates, includi
     game.remaining--;
     const next = motion.play(beforeDraw, game);
     const duplicate = motion.play(motion.capture(structuredClone(game)), game);
-    await advance(discardToDrawMs - 201);
+    await advance(riverPauseMs - 201);
     assert.equal(wall.textContent, '39');
     await advance(1);
     assert.equal(wall.textContent, '38');
     motion.cancel();
-    await Promise.all([next, duplicate]);
+    await Promise.all([first, next, duplicate]);
     await advance(botDrawPauseMs);
     assert.deepEqual(cues, [['discard',1,botDrawPauseMs]]);
     assert.equal(controls.inert, false);
   }
 });
 
-test('an accepted riichi pays one stick after the discard lands and before the next draw', async () => {
-  for (const acceptance of ['same update', 'in flight', 'after landing']) {
+test('an accepted riichi pays one stick after the discard lands and before the next draw', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  for (const acceptance of ['same update', 'in flight', 'during the river pause', 'after the pause']) {
     for (const reducedMotion of [false, true]) {
       const heard = [];
       const {game, motion, reduced, discard, finishStep} = fixture(3, {play:(type, rel) => heard.push([type, rel])});
@@ -519,9 +567,12 @@ test('an accepted riichi pays one stick after the discard lands and before the n
       if (acceptance !== 'same update') {
         const announcement = motion.play(initial, game);
         assert.deepEqual(heard, [['riichi',1], ['discard',1]]);
-        if (acceptance === 'after landing') {
+        if (acceptance === 'during the river pause' || acceptance === 'after the pause') {
           await finishStep();
-          await announcement;
+          if (acceptance === 'after the pause') {
+            t.mock.timers.tick(riverPauseMs);
+            await announcement;
+          }
           assert.deepEqual(heard, [['riichi',1], ['discard',1]]);
         }
         before = motion.capture(structuredClone(game));
@@ -531,11 +582,38 @@ test('an accepted riichi pays one stick after the discard lands and before the n
       game.publicLog.push({type:'draw', seat:2});
       const playback = motion.play(before, game);
       const duplicate = motion.play(motion.capture(structuredClone(game)), game);
-      await finishStep();
+      await settleDiscard(finishStep, t.mock.timers);
       await Promise.all([playback, duplicate]);
       assert.deepEqual(heard, [['riichi',1], ['discard',1], ['stick',1]], acceptance);
     }
   }
+});
+
+test('a human claim window waits for the visible discard, then a later draw follows without a second pause', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {game, motion, discard, finishStep, controls, wall, directions} = fixture();
+  game.remaining = 20;
+  const before = motion.capture(structuredClone(game));
+  const tile = discard(5, false);
+  game.phase = 'claim';
+  const playback = motion.play(before, game);
+  await finishStep();
+  t.mock.timers.tick(riverPauseMs - 1);
+  assert.equal(tile.classList.contains('motion-arriving'), false);
+  assert.ok(directions[1].classList.contains('motion-turn'));
+  assert.ok(controls.inert);
+  t.mock.timers.tick(1);
+  await playback;
+  assert.equal(controls.inert, false);
+  t.mock.timers.tick(800);
+  const claimed = motion.capture(structuredClone(game));
+  game.phase = 'turn';
+  game.turn = 2;
+  game.publicLog.push({type:'draw', seat:2});
+  game.remaining--;
+  await motion.play(claimed, game);
+  assert.equal(wall.textContent, '19');
+  assert.equal(controls.inert, false);
 });
 
 test('an accepted riichi pays the stick before chi, pon, open kan or a four-riichi abort', async t => {
@@ -548,7 +626,7 @@ test('an accepted riichi pays the stick before chi, pon, open kan or a four-riic
     discard(5, true);
     game.publicLog.at(-1).type = 'riichi';
     const declaration = motion.play(initial, game);
-    await finishStep();
+    await settleDiscard(finishStep, t.mock.timers);
     await declaration;
     const before = motion.capture(structuredClone(game));
     game.players[1].riichi = 1;
@@ -569,7 +647,8 @@ test('an accepted riichi pays the stick before chi, pon, open kan or a four-riic
   }
 });
 
-test('a draw returned with future turns stays hidden and actions inert until the last flight lands', async () => {
+test('a draw returned with future turns stays hidden and actions inert through the last river pause', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
   const { game, motion, rack, controls, renderOwnDraw, discard, moving, finishStep } = fixture();
   game.players[0].drawnTile = 11;
   const before = motion.capture(structuredClone(game));
@@ -585,13 +664,17 @@ test('a draw returned with future turns stays hidden and actions inert until the
   const flight = moving()[0];
   assert.equal(parseFloat(flight.style.width) / parseFloat(flight.style.height), .75);
   for (const frame of flight.frames) assert.match(frame.transform, /scale\([\d.]+\)$/);
-  await finishStep();
+  await settleDiscard(finishStep, t.mock.timers);
   const updatedDraw = renderOwnDraw();
   motion.refresh();
   const unchanged = motion.play(motion.capture(structuredClone(game)), game);
   assert.equal(updatedDraw.classList.contains('motion-deferred-draw'), true);
   assert.equal(controls.inert, true);
   await finishStep();
+  t.mock.timers.tick(riverPauseMs - 1);
+  assert.equal(updatedDraw.classList.contains('motion-deferred-draw'), true);
+  assert.equal(rack.inert, true);
+  t.mock.timers.tick(1);
   await Promise.all([finish, unchanged]);
   assert.equal(updatedDraw.classList.contains('motion-deferred-draw'), false);
   assert.equal(rack.inert, false);
@@ -618,7 +701,8 @@ test('a private draw arriving during an earlier flight waits, and cancel restore
   assert.equal(rack.inert || controls.inert || motion.playing, false);
 });
 
-test('only a newly dealt tile is held back when another snapshot extends a flight', async () => {
+test('only a newly dealt tile is held back when another snapshot extends a flight', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
   const { game, motion, drawn, renderOwnDraw, discard, finishStep } = fixture();
   game.players[0].drawnTile = 40;
   game.players[1].hasDrawnTile = false;
@@ -631,7 +715,7 @@ test('only a newly dealt tile is held back when another snapshot extends a fligh
   const second = motion.play(previous, game);
   assert.equal(myExistingTile.classList.contains('motion-deferred-draw'), false);
   assert.equal(drawn.classList.contains('motion-deferred-draw'), true);
-  await finishStep();
+  await settleDiscard(finishStep, t.mock.timers);
   await Promise.all([first, second]);
   assert.equal(drawn.classList.contains('motion-deferred-draw'), false);
 });

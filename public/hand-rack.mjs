@@ -118,7 +118,7 @@ export function createHandRack(rack, commit) {
     for (const [i, node] of nodes.entries()) {
       const source = desired[i];
       if (node === source || !source.hasAttribute('data-tile')) continue;
-      for (const cls of ['drawn','selected','riichi-candidate']) node.classList.toggle(cls, source.classList.contains(cls));
+      for (const cls of ['drawn','selected','riichi-candidate','kuikae']) node.classList.toggle(cls, source.classList.contains(cls));
       node.disabled = source.disabled;
       if (source.hasAttribute('aria-pressed')) node.setAttribute('aria-pressed', source.getAttribute('aria-pressed'));
       else node.removeAttribute('aria-pressed');
