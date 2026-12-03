@@ -458,6 +458,20 @@ test('discard and riichi distinguish two identical-looking physical tiles withou
   }
 });
 
+test('ron on 3p after 12456p 12345677s pays the ordinary edge-wait score to the winner', () => {
+  const waiting = [9,10,12,13,14,18,19,20,21,22,23,24,24];
+  const g = fixture([[],waiting], 11, {}, {redFives:false, dora:false});
+  const tile = g.players[0].drawnTile;
+  applyAction(g,0,{type:'discard', tile});
+  applyAction(g,1,{type:'ron'});
+  passOthers(g);
+  const {winners:[winner], deltas} = viewMatch(g,1).result;
+  assert.equal(winner.winTile, tile);
+  assert.deepEqual(winner.score.yaku, [{name:'普通型', han:1}]);
+  assert.deepEqual([winner.score.han,winner.score.fu,winner.score.ron], [1,40,1300]);
+  assert.deepEqual(deltas, [-1300,1300,0,0]);
+});
+
 test('viewing an older settlement recovers the winning placement only when the saved score agrees', () => {
   const g = fixture([c,a],33);
   applyAction(g,0,{type:'discard', tile:g.players[0].drawnTile});
